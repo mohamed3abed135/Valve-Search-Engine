@@ -1,0 +1,4377 @@
+<!DOCTYPE html>
+<html lang="en" dir="ltr" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Valve Tag Search Engine — Live Engineering Datasheet Viewer</title>
+
+  <!-- Mobile App / PWA Manifest & Icons for GitHub Pages -->
+  <link rel="manifest" href="./manifest.json" />
+  <link rel="icon" type="image/svg+xml" href="./icon.svg" />
+  <link id="apple-touch-icon" rel="apple-touch-icon" href="./icon.svg" />
+  <meta name="theme-color" content="#0b111b" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="Valve Tags" />
+
+  <!-- SheetJS (xlsx) CDN for optional local Excel/CSV import/export -->
+  <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
+
+  <style>
+    /* =========================================================================
+       1. THEME SYSTEM — DARK DEFAULT (INDUSTRIAL CONTROL ROOM) + LIGHT MODE
+       ========================================================================= */
+    :root,
+    [data-theme="dark"] {
+      --bg-app: #0b111b;
+      --bg-surface: #121a28;
+      --bg-elevated: #172235;
+      --bg-input: #0d1522;
+      --bg-hover: #1a263b;
+      --bg-active: rgba(56, 189, 248, 0.14);
+      --border-color: #1e293b;
+      --border-strong: #2d3e56;
+      --text-primary: #f1f5f9;
+      --text-secondary: #cbd5e1;
+      --text-muted: #94a3b8;
+      --accent: #38bdf8;
+      --accent-hover: #0ea5e9;
+      --accent-text: #08101c;
+      --accent-soft: rgba(56, 189, 248, 0.14);
+      --accent-border: rgba(56, 189, 248, 0.42);
+      --teal-bg: rgba(20, 184, 166, 0.15);
+      --teal-text: #2dd4bf;
+      --teal-border: rgba(20, 184, 166, 0.38);
+      --emerald-bg: rgba(16, 185, 129, 0.15);
+      --emerald-text: #34d399;
+      --emerald-border: rgba(16, 185, 129, 0.38);
+      --amber-bg: rgba(245, 158, 11, 0.14);
+      --amber-text: #fbbf24;
+      --amber-border: rgba(245, 158, 11, 0.4);
+      --rose-bg: rgba(244, 63, 94, 0.14);
+      --rose-text: #fb7185;
+      --rose-border: rgba(244, 63, 94, 0.38);
+      --indigo-bg: rgba(129, 140, 248, 0.14);
+      --indigo-text: #a5b4fc;
+      --indigo-border: rgba(129, 140, 248, 0.35);
+      --hl-bg: rgba(250, 204, 21, 0.28);
+      --hl-text: #fef08a;
+      --shadow-sm: 0 1px 3px rgba(0, 0, 0, 0.35);
+      --shadow-md: 0 10px 26px rgba(0, 0, 0, 0.48);
+      --shadow-lg: 0 22px 48px rgba(0, 0, 0, 0.65);
+      --scrollbar-track: #0b111b;
+      --scrollbar-thumb: #28374d;
+      --scrollbar-thumb-hover: #3d516e;
+    }
+
+    [data-theme="light"] {
+      --bg-app: #f1f5f9;
+      --bg-surface: #ffffff;
+      --bg-elevated: #f8fafc;
+      --bg-input: #ffffff;
+      --bg-hover: #f1f5f9;
+      --bg-active: #e0f2fe;
+      --border-color: #e2e8f0;
+      --border-strong: #cbd5e1;
+      --text-primary: #0f172a;
+      --text-secondary: #334155;
+      --text-muted: #64748b;
+      --accent: #0284c7;
+      --accent-hover: #0369a1;
+      --accent-text: #ffffff;
+      --accent-soft: #e0f2fe;
+      --accent-border: #7dd3fc;
+      --teal-bg: #ccfbf1;
+      --teal-text: #0f766e;
+      --teal-border: #5eead4;
+      --emerald-bg: #d1fae5;
+      --emerald-text: #047857;
+      --emerald-border: #6ee7b7;
+      --amber-bg: #fef3c7;
+      --amber-text: #b45309;
+      --amber-border: #fcd34d;
+      --rose-bg: #ffe4e6;
+      --rose-text: #be123c;
+      --rose-border: #fda4af;
+      --indigo-bg: #e0e7ff;
+      --indigo-text: #4338ca;
+      --indigo-border: #a5b4fc;
+      --hl-bg: #fef08a;
+      --hl-text: #0f172a;
+      --shadow-sm: 0 1px 2px rgba(15, 23, 42, 0.06);
+      --shadow-md: 0 8px 20px rgba(15, 23, 42, 0.08);
+      --shadow-lg: 0 20px 42px rgba(15, 23, 42, 0.14);
+      --scrollbar-track: #f1f5f9;
+      --scrollbar-thumb: #cbd5e1;
+      --scrollbar-thumb-hover: #94a3b8;
+    }
+
+    /* =========================================================================
+       2. RESET & BASE STYLES
+       ========================================================================= */
+    *, *::before, *::after {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    html, body {
+      min-height: 100%;
+      height: auto;
+      font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      background-color: var(--bg-app);
+      color: var(--text-primary);
+      line-height: 1.45;
+      -webkit-font-smoothing: antialiased;
+      overflow-x: hidden;
+      overflow-y: auto;
+    }
+
+    .mono {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace;
+    }
+
+    .hidden {
+      display: none !important;
+    }
+
+    ::-webkit-scrollbar { width: 8px; height: 8px; }
+    ::-webkit-scrollbar-track { background: var(--scrollbar-track); }
+    ::-webkit-scrollbar-thumb { background: var(--scrollbar-thumb); border-radius: 999px; }
+    ::-webkit-scrollbar-thumb:hover { background: var(--scrollbar-thumb-hover); }
+
+    mark.hl {
+      background: var(--hl-bg);
+      color: var(--hl-text);
+      padding: 0 2px;
+      border-radius: 3px;
+      font-weight: 700;
+    }
+
+    @keyframes spin {
+      from { transform: rotate(0deg); }
+      to { transform: rotate(360deg); }
+    }
+
+    .spin {
+      animation: spin 0.9s linear infinite;
+    }
+
+    /* =========================================================================
+       3. APP SHELL & TOP NAVIGATION BAR
+       ========================================================================= */
+    .app-shell {
+      display: flex;
+      flex-direction: column;
+      min-height: 100vh;
+      height: auto;
+      width: 100%;
+      overflow: visible;
+    }
+
+    .top-nav {
+      position: static;
+      background: var(--bg-surface);
+      border-bottom: 1px solid var(--border-color);
+      box-shadow: var(--shadow-sm);
+      z-index: 30;
+      flex-shrink: 0;
+    }
+
+    .nav-row {
+      max-width: 1720px;
+      margin: 0 auto;
+      padding: 11px 18px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .brand-group {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    .brand-logo {
+      width: 40px;
+      height: 40px;
+      padding: 0;
+      overflow: hidden;
+      border-radius: 10px;
+      background: transparent;
+      border: 1px solid var(--accent-border);
+      color: var(--accent);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+
+    .brand-title {
+      font-size: 16px;
+      font-weight: 800;
+      letter-spacing: -0.015em;
+      color: var(--text-primary);
+      line-height: 1.2;
+    }
+
+    .brand-sub {
+      font-size: 11px;
+      color: var(--text-muted);
+    }
+
+    /* Live Status Pill */
+    .status-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      padding: 4px 11px;
+      border-radius: 999px;
+      font-size: 11.5px;
+      font-weight: 600;
+      border: 1px solid var(--border-strong);
+      background: var(--bg-elevated);
+      color: var(--text-secondary);
+      white-space: nowrap;
+    }
+
+    .status-pill.live {
+      background: var(--emerald-bg);
+      border-color: var(--emerald-border);
+      color: var(--emerald-text);
+    }
+
+    .status-pill.syncing {
+      background: var(--accent-soft);
+      border-color: var(--accent-border);
+      color: var(--accent);
+    }
+
+    .status-pill.cache {
+      background: var(--amber-bg);
+      border-color: var(--amber-border);
+      color: var(--amber-text);
+    }
+
+    .status-pill.error {
+      background: var(--rose-bg);
+      border-color: var(--rose-border);
+      color: var(--rose-text);
+    }
+
+    .status-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: currentColor;
+    }
+
+    /* Buttons */
+    .nav-actions {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 7px 12px;
+      border-radius: 9px;
+      border: 1px solid var(--border-strong);
+      background: var(--bg-elevated);
+      color: var(--text-primary);
+      font-size: 12.5px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.15s ease;
+      white-space: nowrap;
+      text-decoration: none;
+    }
+
+    .btn:hover {
+      background: var(--bg-hover);
+      border-color: var(--accent-border);
+    }
+
+    .btn:disabled {
+      opacity: 0.55;
+      cursor: not-allowed;
+    }
+
+    .btn-primary {
+      background: var(--accent);
+      color: var(--accent-text);
+      border-color: var(--accent);
+    }
+
+    .btn-primary:hover {
+      background: var(--accent-hover);
+      border-color: var(--accent-hover);
+    }
+
+    .btn-danger {
+      background: var(--rose-bg);
+      color: var(--rose-text);
+      border-color: var(--rose-border);
+    }
+
+    .btn-danger:hover {
+      background: rgba(244, 63, 94, 0.24);
+    }
+
+    .btn-sm {
+      padding: 5px 10px;
+      font-size: 12px;
+      border-radius: 8px;
+    }
+
+    /* =========================================================================
+       4. SEARCH & SMART FILTER BAR
+       ========================================================================= */
+    .filter-bar {
+      background: var(--bg-elevated);
+      border-top: 1px solid var(--border-color);
+    }
+
+    .filter-inner {
+      max-width: 1720px;
+      margin: 0 auto;
+      padding: 10px 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 9px;
+    }
+
+    .search-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .search-box {
+      position: relative;
+      flex: 1;
+      min-width: 260px;
+      display: flex;
+      align-items: center;
+    }
+
+    .search-box-icon {
+      position: absolute;
+      left: 12px;
+      color: var(--text-muted);
+      pointer-events: none;
+      display: flex;
+    }
+
+    .search-input {
+      width: 100%;
+      background: var(--bg-input);
+      color: var(--text-primary);
+      border: 1px solid var(--border-strong);
+      border-radius: 10px;
+      padding: 9px 72px 9px 38px;
+      font-size: 13.5px;
+      outline: none;
+      transition: border-color 0.15s, box-shadow 0.15s;
+    }
+
+    .search-input::placeholder {
+      color: var(--text-muted);
+    }
+
+    .search-input:focus {
+      border-color: var(--accent);
+      box-shadow: 0 0 0 3px var(--accent-soft);
+    }
+
+    .search-right {
+      position: absolute;
+      right: 8px;
+      display: flex;
+      align-items: center;
+      gap: 5px;
+    }
+
+    .btn-clear-x {
+      background: transparent;
+      border: none;
+      color: var(--text-muted);
+      cursor: pointer;
+      padding: 4px;
+      border-radius: 6px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .btn-clear-x:hover {
+      background: var(--bg-hover);
+      color: var(--text-primary);
+    }
+
+    .kbd {
+      display: inline-block;
+      padding: 1px 5px;
+      font-size: 10.5px;
+      font-weight: 600;
+      border-radius: 4px;
+      background: var(--bg-surface);
+      border: 1px solid var(--border-strong);
+      color: var(--text-muted);
+    }
+
+    .match-counter {
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--text-secondary);
+      white-space: nowrap;
+    }
+
+    .match-counter strong {
+      color: var(--accent);
+    }
+
+    /* Quick Filters Row */
+    .quick-filters-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .filter-select {
+      background: var(--bg-input);
+      color: var(--text-primary);
+      border: 1px solid var(--border-strong);
+      border-radius: 8px;
+      padding: 5px 9px;
+      font-size: 12px;
+      font-weight: 500;
+      outline: none;
+      cursor: pointer;
+    }
+
+    .filter-select:focus {
+      border-color: var(--accent);
+    }
+
+    .chip-group {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .filter-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 4px 10px;
+      border-radius: 999px;
+      border: 1px solid var(--border-strong);
+      background: var(--bg-surface);
+      color: var(--text-secondary);
+      font-size: 11.5px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.14s;
+      user-select: none;
+    }
+
+    .filter-chip:hover {
+      border-color: var(--accent-border);
+      color: var(--text-primary);
+    }
+
+    .filter-chip.active-amber {
+      background: var(--amber-bg);
+      border-color: var(--amber-border);
+      color: var(--amber-text);
+    }
+
+    .filter-chip.active-emerald {
+      background: var(--emerald-bg);
+      border-color: var(--emerald-border);
+      color: var(--emerald-text);
+    }
+
+    /* =========================================================================
+       5. TWO-PANE WORKSPACE
+       ========================================================================= */
+    .workspace {
+      flex: 1;
+      display: flex;
+      max-width: 1720px;
+      width: 100%;
+      margin: 0 auto;
+      overflow: visible;
+      min-height: 0;
+    }
+
+    /* Left Pane: Tag List */
+    .sidebar {
+      width: 360px;
+      flex-shrink: 0;
+      background: var(--bg-surface);
+      border-right: 1px solid var(--border-color);
+      display: flex;
+      flex-direction: column;
+      overflow: visible;
+    }
+
+    .sidebar-header {
+      padding: 9px 14px;
+      background: var(--bg-elevated);
+      border-bottom: 1px solid var(--border-color);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--text-muted);
+    }
+
+    .tag-list {
+      flex: 1;
+      overflow-y: visible;
+      padding: 8px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .tag-item {
+      width: 100%;
+      text-align: left;
+      background: transparent;
+      border: 1px solid transparent;
+      border-radius: 10px;
+      padding: 10px 12px;
+      cursor: pointer;
+      transition: all 0.13s;
+      color: var(--text-primary);
+    }
+
+    .tag-item:hover {
+      background: var(--bg-hover);
+      border-color: var(--border-color);
+    }
+
+    .tag-item.selected {
+      background: var(--bg-active);
+      border-color: var(--accent-border);
+    }
+
+    .tag-item-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .tag-item-name {
+      font-size: 14px;
+      font-weight: 700;
+      color: var(--text-primary);
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .tag-item.selected .tag-item-name {
+      color: var(--accent);
+    }
+
+    .tag-badges {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 5px;
+      margin-top: 6px;
+    }
+
+    .mini-badge {
+      font-size: 10.5px;
+      font-weight: 700;
+      padding: 2px 6px;
+      border-radius: 5px;
+      border: 1px solid var(--border-color);
+      background: var(--bg-elevated);
+      color: var(--text-secondary);
+      white-space: nowrap;
+    }
+
+    .mini-badge.proto-ff {
+      background: var(--accent-soft);
+      border-color: var(--accent-border);
+      color: var(--accent);
+    }
+
+    .mini-badge.proto-hart {
+      background: var(--teal-bg);
+      border-color: var(--teal-border);
+      color: var(--teal-text);
+    }
+
+    .mini-badge.fail-badge {
+      background: var(--indigo-bg);
+      border-color: var(--indigo-border);
+      color: var(--indigo-text);
+    }
+
+    .mini-badge.local-badge {
+      background: var(--amber-bg);
+      border-color: var(--amber-border);
+      color: var(--amber-text);
+    }
+
+    .comment-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: #f59e0b;
+      flex-shrink: 0;
+      box-shadow: 0 0 0 2px var(--amber-bg);
+    }
+
+    .load-more-bar {
+      padding: 10px;
+      border-top: 1px solid var(--border-color);
+      background: var(--bg-elevated);
+    }
+
+    /* Right Pane: Datasheet & Views */
+    .detail-pane {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      background: var(--bg-app);
+      overflow: visible;
+      min-width: 0;
+    }
+
+    .detail-toolbar {
+      background: var(--bg-surface);
+      border-bottom: 1px solid var(--border-color);
+      padding: 9px 18px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-shrink: 0;
+    }
+
+    .view-tabs {
+      display: inline-flex;
+      background: var(--bg-elevated);
+      border: 1px solid var(--border-color);
+      border-radius: 9px;
+      padding: 2px;
+    }
+
+    .view-tab {
+      background: transparent;
+      border: none;
+      color: var(--text-muted);
+      font-size: 12px;
+      font-weight: 600;
+      padding: 5px 11px;
+      border-radius: 7px;
+      cursor: pointer;
+      transition: all 0.14s;
+    }
+
+    .view-tab.active {
+      background: var(--bg-surface);
+      color: var(--text-primary);
+      box-shadow: var(--shadow-sm);
+    }
+
+    .detail-scroll {
+      flex: 1;
+      overflow-y: visible;
+      padding: 18px 20px 32px;
+    }
+
+    .detail-container {
+      max-width: 1120px;
+      margin: 0 auto;
+      display: flex;
+      flex-direction: column;
+      gap: 15px;
+    }
+
+    /* General Note Banner */
+    .general-note-banner {
+      background: var(--accent-soft);
+      border: 1px solid var(--accent-border);
+      border-radius: 12px;
+      overflow: hidden;
+    }
+
+    .general-note-toggle {
+      width: 100%;
+      background: transparent;
+      border: none;
+      padding: 10px 14px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      color: var(--accent);
+      font-size: 12.5px;
+      font-weight: 700;
+      cursor: pointer;
+      text-align: left;
+    }
+
+    .general-note-body {
+      padding: 10px 14px 12px;
+      font-size: 13px;
+      color: var(--text-primary);
+      white-space: pre-wrap;
+      line-height: 1.55;
+      border-top: 1px solid var(--accent-border);
+    }
+
+    /* Datasheet Hero Header */
+    .hero-card {
+      background: var(--bg-surface);
+      border: 1px solid var(--border-color);
+      border-radius: 14px;
+      padding: 18px 22px;
+      box-shadow: var(--shadow-sm);
+      display: flex;
+      flex-wrap: wrap;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 14px;
+    }
+
+    .hero-eyebrow {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 5px;
+    }
+
+    .doc-pill {
+      font-size: 10.5px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      padding: 2px 8px;
+      border-radius: 6px;
+      background: var(--accent-soft);
+      color: var(--accent);
+      border: 1px solid var(--accent-border);
+    }
+
+    .hero-tag {
+      font-size: 28px;
+      font-weight: 800;
+      letter-spacing: -0.02em;
+      color: var(--text-primary);
+      line-height: 1.15;
+    }
+
+    .hero-pills {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-top: 10px;
+    }
+
+    .spec-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 4px 10px;
+      border-radius: 8px;
+      font-size: 12px;
+      font-weight: 600;
+      background: var(--bg-elevated);
+      border: 1px solid var(--border-strong);
+      color: var(--text-primary);
+    }
+
+    .spec-pill-label {
+      color: var(--text-muted);
+      font-weight: 500;
+    }
+
+    .hero-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    /* Engineering Section Cards */
+    .cards-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 15px;
+    }
+
+    .eng-card {
+      background: var(--bg-surface);
+      border: 1px solid var(--border-color);
+      border-left-width: 4px;
+      border-radius: 13px;
+      overflow: hidden;
+      box-shadow: var(--shadow-sm);
+    }
+
+    .eng-card.full-width {
+      grid-column: span 2;
+    }
+
+    .accent-cyan { border-left-color: #38bdf8; }
+    .accent-indigo { border-left-color: #818cf8; }
+    .accent-emerald { border-left-color: #10b981; }
+    .accent-amber { border-left-color: #f59e0b; }
+    .accent-slate { border-left-color: #64748b; }
+
+    .eng-card-header {
+      padding: 10px 16px;
+      background: var(--bg-elevated);
+      border-bottom: 1px solid var(--border-color);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .eng-card-title {
+      font-size: 12px;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--text-primary);
+    }
+
+    .eng-card-count {
+      font-size: 11px;
+      font-weight: 700;
+      padding: 1px 8px;
+      border-radius: 999px;
+      background: var(--bg-surface);
+      border: 1px solid var(--border-color);
+      color: var(--text-muted);
+    }
+
+    .fields-grid {
+      padding: 15px 16px;
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 13px 16px;
+    }
+
+    .field-box {
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+    }
+
+    .field-label {
+      font-size: 11px;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: var(--text-muted);
+    }
+
+    .field-val {
+      font-size: 13.5px;
+      font-weight: 500;
+      color: var(--text-primary);
+      word-break: break-word;
+    }
+
+    .field-val.empty-val {
+      color: var(--text-muted);
+      font-style: italic;
+    }
+
+    /* Accessories Visual Status Grid */
+    .acc-grid {
+      padding: 14px 16px;
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(175px, 1fr));
+      gap: 10px;
+    }
+
+    .acc-pill-card {
+      padding: 10px 12px;
+      border-radius: 10px;
+      border: 1px solid var(--border-color);
+      background: var(--bg-elevated);
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .acc-pill-card.installed {
+      background: var(--emerald-bg);
+      border-color: var(--emerald-border);
+    }
+
+    .acc-pill-label {
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: var(--text-muted);
+    }
+
+    .acc-pill-card.installed .acc-pill-label {
+      color: var(--emerald-text);
+    }
+
+    .acc-pill-status {
+      font-size: 13.5px;
+      font-weight: 700;
+      color: var(--text-muted);
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .acc-pill-card.installed .acc-pill-status {
+      color: var(--text-primary);
+    }
+
+    /* Wide Technical Block (Controller Loop / Comments) */
+    .tech-block {
+      padding: 14px 16px;
+      font-size: 13.5px;
+      color: var(--text-primary);
+      white-space: pre-wrap;
+      line-height: 1.55;
+    }
+
+    .comment-card-body {
+      padding: 14px 16px;
+      background: var(--amber-bg);
+      color: var(--text-primary);
+      font-size: 13.5px;
+      line-height: 1.55;
+      white-space: pre-wrap;
+    }
+
+    /* Tables (All Fields & Filtered Grid) */
+    .table-wrap {
+      background: var(--bg-surface);
+      border: 1px solid var(--border-color);
+      border-radius: 13px;
+      overflow-x: auto;
+      overflow-y: auto;
+      box-shadow: var(--shadow-sm);
+    }
+
+    .data-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 13px;
+    }
+
+    .data-table th {
+      position: sticky;
+      top: 0;
+      background: var(--bg-elevated);
+      border-bottom: 1px solid var(--border-strong);
+      padding: 10px 14px;
+      text-align: left;
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: var(--text-muted);
+      white-space: nowrap;
+    }
+
+    .data-table td {
+      padding: 9px 14px;
+      border-bottom: 1px solid var(--border-color);
+      vertical-align: top;
+      color: var(--text-primary);
+    }
+
+    .data-table tbody tr:hover {
+      background: var(--bg-hover);
+    }
+
+    .data-table tbody tr.clickable {
+      cursor: pointer;
+    }
+
+    .data-table tbody tr.selected-row {
+      background: var(--bg-active);
+    }
+
+    /* Diagnostic / Empty State Panel */
+    .diagnostic-card {
+      max-width: 680px;
+      margin: 28px auto;
+      background: var(--bg-surface);
+      border: 1px solid var(--amber-border);
+      border-radius: 16px;
+      padding: 26px 28px;
+      box-shadow: var(--shadow-md);
+    }
+
+    .diag-title {
+      font-size: 19px;
+      font-weight: 800;
+      color: var(--text-primary);
+      margin-bottom: 8px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .diag-steps {
+      margin: 16px 0 20px 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      font-size: 13.5px;
+      color: var(--text-secondary);
+    }
+
+    .diag-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+    }
+
+    .empty-state {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 40px 20px;
+      text-align: center;
+      color: var(--text-muted);
+    }
+
+    /* =========================================================================
+       6. MODALS, DRAG OVERLAY & TOASTS
+       ========================================================================= */
+    .overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 60;
+      background: rgba(2, 6, 23, 0.72);
+      backdrop-filter: blur(4px);
+      display: flex;
+      align-items: safe center;
+      justify-content: center;
+      padding: 20px;
+      overflow-y: auto;
+    }
+
+    .modal-card {
+      background: var(--bg-surface);
+      border: 1px solid var(--border-strong);
+      border-radius: 16px;
+      max-width: 540px;
+      width: 100%;
+      box-shadow: var(--shadow-lg);
+      overflow: hidden;
+    }
+
+    .modal-header {
+      padding: 15px 20px;
+      background: var(--bg-elevated);
+      border-bottom: 1px solid var(--border-color);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .modal-body {
+      padding: 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .form-group {
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+    }
+
+    .form-label {
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--text-secondary);
+    }
+
+    .form-hint {
+      font-size: 11.5px;
+      color: var(--text-muted);
+    }
+
+    .form-control {
+      background: var(--bg-input);
+      color: var(--text-primary);
+      border: 1px solid var(--border-strong);
+      border-radius: 9px;
+      padding: 9px 12px;
+      font-size: 13px;
+      outline: none;
+    }
+
+    .form-control:focus {
+      border-color: var(--accent);
+    }
+
+    .modal-footer {
+      padding: 14px 20px;
+      background: var(--bg-elevated);
+      border-top: 1px solid var(--border-color);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .drop-box {
+      background: var(--bg-surface);
+      border: 3px dashed var(--accent);
+      border-radius: 18px;
+      padding: 44px 32px;
+      max-width: 480px;
+      width: 100%;
+      text-align: center;
+      box-shadow: var(--shadow-lg);
+    }
+
+    .toast-container {
+      position: fixed;
+      bottom: 20px;
+      right: 20px;
+      z-index: 80;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      pointer-events: none;
+      max-width: 460px;
+    }
+
+    .toast {
+      pointer-events: auto;
+      padding: 10px 16px;
+      border-radius: 10px;
+      font-size: 13px;
+      font-weight: 600;
+      box-shadow: var(--shadow-md);
+      border: 1px solid var(--border-strong);
+      background: var(--bg-elevated);
+      color: var(--text-primary);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .toast.success { background: #065f46; border-color: #10b981; color: #ecfdf5; }
+    .toast.error { background: #9f1239; border-color: #f43f5e; color: #fff1f2; }
+    .toast.warning { background: #92400e; border-color: #f59e0b; color: #fffbeb; }
+
+    .toast-action-btn {
+      background: rgba(255, 255, 255, 0.16);
+      color: inherit;
+      border: 1px solid rgba(255, 255, 255, 0.35);
+      border-radius: 6px;
+      padding: 3px 9px;
+      font-size: 11.5px;
+      font-weight: 700;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+
+    .toast-action-btn:hover {
+      background: rgba(255, 255, 255, 0.28);
+    }
+
+    /* Wizard & Sheet Write Setup Styles */
+    .modal-card.modal-lg {
+      max-width: 720px;
+    }
+
+    .wizard-steps {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 8px;
+      padding: 12px 20px;
+      background: var(--bg-elevated);
+      border-bottom: 1px solid var(--border-color);
+    }
+
+    .wizard-step-ind {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      font-size: 11.5px;
+      font-weight: 700;
+      color: var(--text-muted);
+      padding: 6px 8px;
+      border-radius: 8px;
+      border: 1px solid transparent;
+    }
+
+    .wizard-step-ind.active {
+      background: var(--accent-soft);
+      border-color: var(--accent-border);
+      color: var(--accent);
+    }
+
+    .wizard-step-ind.done {
+      color: var(--emerald-text);
+    }
+
+    .step-num {
+      width: 20px;
+      height: 20px;
+      border-radius: 50%;
+      background: var(--bg-surface);
+      border: 1px solid var(--border-strong);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 11px;
+      flex-shrink: 0;
+    }
+
+    .wizard-step-ind.active .step-num {
+      background: var(--accent);
+      color: var(--accent-text);
+      border-color: var(--accent);
+    }
+
+    .wizard-step-ind.done .step-num {
+      background: var(--emerald-bg);
+      color: var(--emerald-text);
+      border-color: var(--emerald-border);
+    }
+
+    .wizard-body {
+      padding: 18px 20px;
+      max-height: 62vh;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .wizard-grid-2 {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 13px;
+    }
+
+    .quick-chips {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 5px;
+      margin-top: 4px;
+    }
+
+    .q-chip {
+      padding: 3px 8px;
+      border-radius: 6px;
+      font-size: 11px;
+      font-weight: 600;
+      border: 1px solid var(--border-strong);
+      background: var(--bg-elevated);
+      color: var(--text-secondary);
+      cursor: pointer;
+      transition: all 0.12s;
+    }
+
+    .q-chip:hover {
+      border-color: var(--accent-border);
+      color: var(--accent);
+    }
+
+    .seg-group {
+      display: flex;
+      gap: 6px;
+    }
+
+    .seg-btn {
+      flex: 1;
+      padding: 8px 10px;
+      border-radius: 8px;
+      border: 1px solid var(--border-strong);
+      background: var(--bg-input);
+      color: var(--text-secondary);
+      font-size: 12.5px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: all 0.14s;
+    }
+
+    .seg-btn.active {
+      background: var(--accent-soft);
+      border-color: var(--accent);
+      color: var(--accent);
+    }
+
+    .stepper-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 10px 12px;
+      border-radius: 10px;
+      border: 1px solid var(--border-color);
+      background: var(--bg-elevated);
+    }
+
+    .stepper-controls {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .stepper-btn {
+      width: 30px;
+      height: 30px;
+      border-radius: 7px;
+      border: 1px solid var(--border-strong);
+      background: var(--bg-surface);
+      color: var(--text-primary);
+      font-size: 16px;
+      font-weight: 700;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .stepper-btn:hover {
+      border-color: var(--accent);
+      color: var(--accent);
+    }
+
+    .stepper-input {
+      width: 54px;
+      text-align: center;
+      padding: 5px;
+      border-radius: 7px;
+      border: 1px solid var(--border-strong);
+      background: var(--bg-input);
+      color: var(--text-primary);
+      font-size: 13px;
+      font-weight: 700;
+    }
+
+    .dup-warning {
+      padding: 8px 11px;
+      border-radius: 8px;
+      background: var(--amber-bg);
+      border: 1px solid var(--amber-border);
+      color: var(--amber-text);
+      font-size: 12px;
+      font-weight: 600;
+    }
+
+    .delete-box {
+      padding: 12px 14px;
+      border-radius: 10px;
+      background: var(--rose-bg);
+      border: 1px solid var(--rose-border);
+      color: var(--rose-text);
+      font-size: 13px;
+      font-weight: 600;
+    }
+
+    .review-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 8px 14px;
+      padding: 12px;
+      border-radius: 10px;
+      background: var(--bg-elevated);
+      border: 1px solid var(--border-color);
+      font-size: 12px;
+    }
+
+    .review-item {
+      display: flex;
+      justify-content: space-between;
+      gap: 8px;
+      border-bottom: 1px dashed var(--border-color);
+      padding-bottom: 4px;
+    }
+
+    .code-box {
+      background: var(--bg-input);
+      border: 1px solid var(--border-strong);
+      border-radius: 10px;
+      padding: 10px 12px;
+      font-size: 11px;
+      color: var(--text-secondary);
+      max-height: 185px;
+      overflow: auto;
+      white-space: pre;
+      line-height: 1.45;
+    }
+
+    .write-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 2px 7px;
+      border-radius: 999px;
+      font-size: 10.5px;
+      font-weight: 700;
+    }
+
+    .write-badge.readonly {
+      background: var(--amber-bg);
+      color: var(--amber-text);
+      border: 1px solid var(--amber-border);
+    }
+
+    .write-badge.connected {
+      background: var(--emerald-bg);
+      color: var(--emerald-text);
+      border: 1px solid var(--emerald-border);
+    }
+
+    /* =========================================================================
+       7. RESPONSIVE MOBILE / TABLET LAYOUT
+       ========================================================================= */
+    .mobile-only { display: none; }
+
+    @media (max-width: 980px) {
+      .cards-grid { grid-template-columns: 1fr; }
+      .eng-card.full-width { grid-column: span 1; }
+    }
+
+    @media (max-width: 768px) {
+      .mobile-only { display: inline-flex; }
+      .hide-sm { display: none !important; }
+      .nav-row { padding: 10px 12px; gap: 8px; }
+      .filter-inner { padding: 10px 12px; gap: 8px; }
+      .detail-scroll { padding: 12px 12px 28px; }
+      .overlay { padding: 16px; }
+      .sidebar { width: 100%; border-right: none; }
+      .detail-pane { display: none; }
+      .workspace.mobile-detail-open .sidebar { display: none; }
+      .workspace.mobile-detail-open .detail-pane { display: flex; }
+      .fields-grid { grid-template-columns: 1fr; }
+      .wizard-steps { grid-template-columns: repeat(2, 1fr); }
+      .wizard-grid-2, .review-grid { grid-template-columns: 1fr; }
+    }
+
+    /* =========================================================================
+       8. PRINT / PDF STYLES (HIGH-CONTRAST BLACK ON WHITE)
+       ========================================================================= */
+    @media print {
+      @page { margin: 12mm; size: auto; }
+      html, body {
+        background: #ffffff !important;
+        color: #0f172a !important;
+        height: auto !important;
+        overflow: visible !important;
+      }
+      .no-print { display: none !important; }
+      .app-shell, .workspace, .detail-pane, .detail-scroll, .detail-container {
+        display: block !important;
+        position: static !important;
+        height: auto !important;
+        width: 100% !important;
+        max-width: 100% !important;
+        overflow: visible !important;
+        padding: 0 !important;
+        margin: 0 !important;
+        background: #ffffff !important;
+      }
+      .hero-card, .eng-card, .table-wrap, .general-note-banner {
+        background: #ffffff !important;
+        color: #0f172a !important;
+        border: 1px solid #cbd5e1 !important;
+        box-shadow: none !important;
+        break-inside: avoid;
+        page-break-inside: avoid;
+        margin-bottom: 12px !important;
+      }
+      .eng-card-header, .data-table th, .acc-pill-card, .spec-pill, .doc-pill {
+        background: #f8fafc !important;
+        color: #0f172a !important;
+        border-color: #cbd5e1 !important;
+      }
+      .comment-card-body {
+        background: #fffbeb !important;
+        color: #0f172a !important;
+      }
+      .hero-tag, .field-val, .tech-block, .data-table td, .acc-pill-status {
+        color: #0f172a !important;
+      }
+      .field-label, .acc-pill-label, .spec-pill-label {
+        color: #475569 !important;
+      }
+      mark.hl {
+        background: transparent !important;
+        color: inherit !important;
+        font-weight: inherit !important;
+      }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Hidden Local File Input -->
+  <input id="file-input" type="file" accept=".xlsx,.xls,.csv" class="hidden" />
+
+  <!-- Drag & Drop Overlay -->
+  <div id="drop-overlay" class="overlay no-print hidden">
+    <div class="drop-box">
+      <h2 style="font-size:19px;font-weight:800;margin-bottom:8px;">Drop Excel or CSV File Here</h2>
+      <p style="font-size:13px;color:var(--text-muted);">Supports <span class="mono">.xlsx</span>, <span class="mono">.xls</span>, and <span class="mono">.csv</span>. Parsed locally in your browser.</p>
+    </div>
+  </div>
+
+  <!-- Google Sheet Link Configuration Modal -->
+  <div id="sheet-modal" class="overlay no-print hidden">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h3 style="font-size:15px;font-weight:800;">Google Sheet Sync Settings</h3>
+        <button id="btn-close-modal" type="button" class="btn-clear-x" title="Close">
+          <svg width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+          </svg>
+        </button>
+      </div>
+      <div class="modal-body">
+        <div class="form-group">
+          <label class="form-label" for="input-sheet-url">Google Sheet URL or Spreadsheet ID</label>
+          <input id="input-sheet-url" type="text" class="form-control mono" placeholder="https://docs.google.com/spreadsheets/d/..." />
+          <span class="form-hint">Share setting must be: <strong>Anyone with the link (Viewer)</strong>.</span>
+        </div>
+        <div class="form-group">
+          <label class="form-label" for="input-sheet-tab">Worksheet Tab Name (Optional)</label>
+          <input id="input-sheet-tab" type="text" class="form-control" placeholder="Leave blank to auto-load first sheet" />
+        </div>
+        <div class="form-group">
+          <label class="form-label" for="select-refresh-interval">Auto-Refresh Interval</label>
+          <select id="select-refresh-interval" class="form-control">
+            <option value="0">Off (Manual Sync)</option>
+            <option value="60000" selected>Every 1 minute (Default)</option>
+            <option value="300000">Every 5 minutes</option>
+            <option value="900000">Every 15 minutes</option>
+          </select>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button id="btn-reset-default-sheet" type="button" class="btn btn-sm">Reset Default Link</button>
+        <div style="display:flex;gap:8px;">
+          <button id="btn-cancel-modal" type="button" class="btn btn-sm">Cancel</button>
+          <button id="btn-save-sync" type="button" class="btn btn-sm btn-primary">Save &amp; Sync</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Delete Tag Confirmation Modal -->
+  <div id="delete-modal" class="overlay no-print hidden">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h3 style="font-size:15.5px;font-weight:800;color:var(--rose-text);">Confirm Tag Deletion</h3>
+        <button id="btn-close-delete-modal" type="button" class="btn-clear-x" title="Close">
+          <svg width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+          </svg>
+        </button>
+      </div>
+      <div class="modal-body">
+        <div class="delete-box">
+          You are about to remove Tag <span id="delete-modal-tag" class="mono" style="font-weight:800;"></span> from the active list and local cache.
+        </div>
+        <p id="delete-modal-webhook-note" style="font-size:12.5px;color:var(--text-secondary);"></p>
+      </div>
+      <div class="modal-footer">
+        <button id="btn-cancel-delete" type="button" class="btn btn-sm">Cancel</button>
+        <button id="btn-confirm-delete" type="button" class="btn btn-sm btn-danger">Delete Tag</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Add New Tag 4-Step Wizard Modal -->
+  <div id="wizard-modal" class="overlay no-print hidden">
+    <div class="modal-card modal-lg">
+      <div class="modal-header">
+        <div>
+          <h3 style="font-size:15.5px;font-weight:800;">Add New Valve Tag</h3>
+          <p style="font-size:11.5px;color:var(--text-muted);">Saves locally in your browser &amp; optionally syncs to Google Sheet</p>
+        </div>
+        <button id="btn-close-wizard" type="button" class="btn-clear-x" title="Close">
+          <svg width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+          </svg>
+        </button>
+      </div>
+
+      <div class="wizard-steps" id="wizard-steps-bar">
+        <div class="wizard-step-ind active" data-step="1"><span class="step-num">1</span><span>Tag &amp; Actuator</span></div>
+        <div class="wizard-step-ind" data-step="2"><span class="step-num">2</span><span>Positioner</span></div>
+        <div class="wizard-step-ind" data-step="3"><span class="step-num">3</span><span>Accessories</span></div>
+        <div class="wizard-step-ind" data-step="4"><span class="step-num">4</span><span>Loop &amp; Save</span></div>
+      </div>
+
+      <div class="wizard-body">
+        <!-- Step 1: Tag & Actuator -->
+        <div id="wiz-step-1" class="wiz-pane" style="display:flex;flex-direction:column;gap:13px;">
+          <div class="form-group">
+            <label class="form-label" for="wiz-tag">Tag Name *</label>
+            <input id="wiz-tag" type="text" class="form-control mono" placeholder="e.g. 21-FV-101A" autocomplete="off" />
+            <div id="wiz-dup-warn" class="dup-warning hidden">Warning: This Tag Name already exists in the loaded list.</div>
+          </div>
+
+          <div class="wizard-grid-2">
+            <div class="form-group">
+              <label class="form-label" for="wiz-mfr">Manufacturer</label>
+              <input id="wiz-mfr" type="text" class="form-control" placeholder="e.g. GULDE, NELES" />
+              <div class="quick-chips" data-target="wiz-mfr">
+                <button type="button" class="q-chip">GULDE</button>
+                <button type="button" class="q-chip">NELES</button>
+              </div>
+            </div>
+
+            <div class="form-group">
+              <label class="form-label" for="wiz-action">Actuator Action</label>
+              <input id="wiz-action" type="text" class="form-control" placeholder="e.g. Single Action" />
+              <div class="quick-chips" data-target="wiz-action">
+                <button type="button" class="q-chip">Single Action</button>
+                <button type="button" class="q-chip">Double Action</button>
+                <button type="button" class="q-chip">Rotary</button>
+              </div>
+            </div>
+
+            <div class="form-group">
+              <label class="form-label" for="wiz-movement">Movement</label>
+              <input id="wiz-movement" type="text" class="form-control" placeholder="e.g. Sliding Stem" />
+              <div class="quick-chips" data-target="wiz-movement">
+                <button type="button" class="q-chip">Sliding Stem</button>
+                <button type="button" class="q-chip">Piston</button>
+                <button type="button" class="q-chip">Rotary</button>
+              </div>
+            </div>
+
+            <div class="form-group">
+              <label class="form-label">Hole of Input (Up/Down)</label>
+              <div class="seg-group" id="wiz-hole-seg">
+                <button type="button" class="seg-btn active" data-val="D">D</button>
+                <button type="button" class="seg-btn" data-val="U">U</button>
+                <button type="button" class="seg-btn" data-val="U/D">U/D</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="form-group">
+            <label class="form-label" for="wiz-fail">Valve Action w/o Aux. Energy</label>
+            <input id="wiz-fail" type="text" class="form-control" placeholder="e.g. Close, Open, Last\Close" />
+            <div class="quick-chips" data-target="wiz-fail">
+              <button type="button" class="q-chip">Close</button>
+              <button type="button" class="q-chip">Open</button>
+              <button type="button" class="q-chip">Last\Close</button>
+              <button type="button" class="q-chip">Last\Open</button>
+              <button type="button" class="q-chip">Close because of air tank</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Step 2: Positioner -->
+        <div id="wiz-step-2" class="wiz-pane hidden" style="display:flex;flex-direction:column;gap:13px;">
+          <div class="form-group">
+            <label class="form-label">Protocol (FF / HART)</label>
+            <div class="seg-group" id="wiz-proto-seg">
+              <button type="button" class="seg-btn active" data-val="FF">FF</button>
+              <button type="button" class="seg-btn" data-val="HART">HART</button>
+            </div>
+          </div>
+
+          <div class="wizard-grid-2">
+            <div class="form-group">
+              <label class="form-label" for="wiz-pos-type">Type No.</label>
+              <input id="wiz-pos-type" type="text" class="form-control" placeholder="e.g. DVC6010" />
+              <div class="quick-chips" data-target="wiz-pos-type">
+                <button type="button" class="q-chip">DVC6010</button>
+                <button type="button" class="q-chip">DVC6030</button>
+                <button type="button" class="q-chip">DVC6205</button>
+                <button type="button" class="q-chip">Samson</button>
+              </div>
+            </div>
+
+            <div class="form-group">
+              <label class="form-label" for="wiz-relay">Relay Type</label>
+              <input id="wiz-relay" type="text" class="form-control" placeholder="e.g. Direct relay C" />
+              <div class="quick-chips" data-target="wiz-relay">
+                <button type="button" class="q-chip">Direct relay C</button>
+                <button type="button" class="q-chip">Double relay A</button>
+                <button type="button" class="q-chip">Direct relay</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="form-group">
+            <label class="form-label" for="wiz-mounting">Mounting</label>
+            <input id="wiz-mounting" type="text" class="form-control" placeholder="e.g. Normal ATO" />
+            <div class="quick-chips" data-target="wiz-mounting">
+              <button type="button" class="q-chip">Normal ATO</button>
+              <button type="button" class="q-chip">Normal ATC</button>
+              <button type="button" class="q-chip">Normal Double Action</button>
+              <button type="button" class="q-chip">Valve open to down not to up Deal with it as Normal ATO</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Step 3: Accessories -->
+        <div id="wiz-step-3" class="wiz-pane hidden" style="display:flex;flex-direction:column;gap:10px;">
+          <div class="stepper-row">
+            <div>
+              <div style="font-size:13px;font-weight:700;">Solenoid</div>
+              <div style="font-size:11px;color:var(--text-muted);">Quantity installed (0 = Not installed)</div>
+            </div>
+            <div class="stepper-controls">
+              <button type="button" class="stepper-btn" data-step-target="wiz-solenoid" data-delta="-1">&minus;</button>
+              <input id="wiz-solenoid" type="text" class="stepper-input mono" value="0" />
+              <button type="button" class="stepper-btn" data-step-target="wiz-solenoid" data-delta="1">+</button>
+            </div>
+          </div>
+
+          <div class="stepper-row">
+            <div>
+              <div style="font-size:13px;font-weight:700;">Lockup Relay</div>
+              <div style="font-size:11px;color:var(--text-muted);">Also known as Block Relay / Lookup Relay</div>
+            </div>
+            <div class="stepper-controls">
+              <button type="button" class="stepper-btn" data-step-target="wiz-lockup" data-delta="-1">&minus;</button>
+              <input id="wiz-lockup" type="text" class="stepper-input mono" value="0" />
+              <button type="button" class="stepper-btn" data-step-target="wiz-lockup" data-delta="1">+</button>
+            </div>
+          </div>
+
+          <div class="stepper-row">
+            <div>
+              <div style="font-size:13px;font-weight:700;">Quick Exhaust</div>
+              <div style="font-size:11px;color:var(--text-muted);">Quantity installed</div>
+            </div>
+            <div class="stepper-controls">
+              <button type="button" class="stepper-btn" data-step-target="wiz-exhaust" data-delta="-1">&minus;</button>
+              <input id="wiz-exhaust" type="text" class="stepper-input mono" value="0" />
+              <button type="button" class="stepper-btn" data-step-target="wiz-exhaust" data-delta="1">+</button>
+            </div>
+          </div>
+
+          <div class="stepper-row">
+            <div>
+              <div style="font-size:13px;font-weight:700;">Limit Switch</div>
+              <div style="font-size:11px;color:var(--text-muted);">Quantity installed</div>
+            </div>
+            <div class="stepper-controls">
+              <button type="button" class="stepper-btn" data-step-target="wiz-limit" data-delta="-1">&minus;</button>
+              <input id="wiz-limit" type="text" class="stepper-input mono" value="0" />
+              <button type="button" class="stepper-btn" data-step-target="wiz-limit" data-delta="1">+</button>
+            </div>
+          </div>
+
+          <div class="form-group" style="margin-top:4px;">
+            <label class="form-label" for="wiz-others">Others</label>
+            <input id="wiz-others" type="text" class="form-control" value="0" placeholder="e.g. 0 or 1 AirLock" />
+            <div class="quick-chips" data-target="wiz-others">
+              <button type="button" class="q-chip">0</button>
+              <button type="button" class="q-chip">1 AirLock</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Step 4: Controller Loop, Comment & Review -->
+        <div id="wiz-step-4" class="wiz-pane hidden" style="display:flex;flex-direction:column;gap:12px;">
+          <div class="form-group">
+            <label class="form-label" for="wiz-loop">Controller Loop Action</label>
+            <input id="wiz-loop" type="text" class="form-control" placeholder="e.g. Reverse, Direct, or Loop description" />
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="wiz-comment">Engineering Comment</label>
+            <textarea id="wiz-comment" rows="2" class="form-control" placeholder="Optional field notes or remarks..."></textarea>
+          </div>
+          <div class="form-group">
+            <label class="form-label">Datasheet Summary</label>
+            <div id="wiz-review-grid" class="review-grid"></div>
+          </div>
+          <div id="wiz-write-notice" class="dup-warning hidden" style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;">
+            <span>Optional webhook not configured. Saving will store locally in your browser.</span>
+            <button id="btn-wiz-open-setup" type="button" class="btn btn-sm">Configure Webhook</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="modal-footer">
+        <button id="btn-wiz-back" type="button" class="btn btn-sm hidden">&larr; Back</button>
+        <div style="display:flex;gap:8px;margin-left:auto;flex-wrap:wrap;">
+          <button id="btn-wiz-next" type="button" class="btn btn-sm btn-primary">Next &rarr;</button>
+          <button id="btn-wiz-save-local-only" type="button" class="btn btn-sm btn-primary hidden">Save Locally</button>
+          <button id="btn-wiz-save-xlsx" type="button" class="btn btn-sm hidden">Save &amp; Export .xlsx</button>
+          <button id="btn-wiz-save-sheet" type="button" class="btn btn-sm btn-primary hidden">Save Local + Send to Sheet</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Optional Webhook Setup (Google Apps Script) Modal -->
+  <div id="write-setup-modal" class="overlay no-print hidden">
+    <div class="modal-card modal-lg">
+      <div class="modal-header">
+        <div>
+          <h3 style="font-size:15.5px;font-weight:800;">Google Apps Script Web App Webhook</h3>
+          <p style="font-size:11.5px;color:var(--text-muted);">Supports both adding and deleting valve tags in your Google Sheet</p>
+        </div>
+        <button id="btn-close-write-setup" type="button" class="btn-clear-x" title="Close">
+          <svg width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+          </svg>
+        </button>
+      </div>
+      <div class="modal-body" style="max-height:68vh;overflow-y:auto;">
+        <div class="form-group">
+          <label class="form-label" for="input-webapp-url">Google Apps Script Web App URL (Optional)</label>
+          <input id="input-webapp-url" type="text" class="form-control mono" placeholder="https://script.google.com/macros/s/.../exec" />
+          <div style="display:flex;gap:8px;margin-top:6px;flex-wrap:wrap;">
+            <button id="btn-save-test-webapp" type="button" class="btn btn-sm btn-primary">Save Webhook URL</button>
+            <button id="btn-disconnect-webapp" type="button" class="btn btn-sm">Reset Default</button>
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label class="form-label">Setup Steps (If Using Apps Script)</label>
+          <ol style="margin-left:18px;font-size:12.5px;color:var(--text-secondary);display:flex;flex-direction:column;gap:4px;">
+            <li>Open your Google Sheet &rarr; click <strong>Extensions &gt; Apps Script</strong>.</li>
+            <li>Paste the script below (supports <span class="mono">add</span> and <span class="mono">action: "delete"</span>), click <strong>Save</strong>, and deploy as a <strong>Web app</strong> (Who has access: <strong>Anyone</strong>).</li>
+            <li>Paste the <span class="mono">/exec</span> URL above. Local changes always work even if unconfigured or unreachable.</li>
+          </ol>
+        </div>
+
+        <div class="form-group">
+          <div style="display:flex;align-items:center;justify-content:space-between;">
+            <label class="form-label">Apps Script Code (Add &amp; Delete Supported)</label>
+            <button id="btn-copy-apps-script" type="button" class="btn btn-sm">Copy Script</button>
+          </div>
+          <pre id="apps-script-preview" class="code-box mono"></pre>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button id="btn-done-write-setup" type="button" class="btn btn-sm" style="margin-left:auto;">Close</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Main App Shell -->
+  <div class="app-shell">
+
+    <!-- Top Navigation Bar -->
+    <header class="top-nav no-print">
+      <div class="nav-row">
+        <div class="brand-group">
+          <div class="brand-logo">
+            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="38" height="38" style="display:block;border-radius:10px;">
+              <defs>
+                <radialGradient id="vtBgGrad" cx="50%" cy="50%" r="65%">
+                  <stop offset="0%" stop-color="#111d30"/>
+                  <stop offset="100%" stop-color="#0b111b"/>
+                </radialGradient>
+                <linearGradient id="vtCyanGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+                  <stop offset="0%" stop-color="#7dd3fc"/>
+                  <stop offset="50%" stop-color="#38bdf8"/>
+                  <stop offset="100%" stop-color="#0284c7"/>
+                </linearGradient>
+              </defs>
+              <rect width="512" height="512" rx="96" fill="url(#vtBgGrad)"/>
+              <circle cx="256" cy="256" r="196" fill="none" stroke="#38bdf8" stroke-width="6" opacity="0.85"/>
+              <circle cx="256" cy="256" r="174" fill="none" stroke="#38bdf8" stroke-width="3" stroke-dasharray="6 11" opacity="0.65"/>
+              <g stroke="#38bdf8" stroke-width="7" stroke-linecap="round">
+                <line x1="256" y1="38" x2="256" y2="62"/>
+                <line x1="256" y1="450" x2="256" y2="474"/>
+                <line x1="38" y1="256" x2="62" y2="256"/>
+                <line x1="450" y1="256" x2="474" y2="256"/>
+              </g>
+              <rect x="238" y="102" width="36" height="16" rx="6" fill="#e0f2fe"/>
+              <path d="M180 162 C180 120 214 114 256 114 C298 114 332 120 332 162 Z" fill="url(#vtCyanGrad)" stroke="#e0f2fe" stroke-width="7" stroke-linejoin="round"/>
+              <path d="M184 176 C184 210 216 218 256 218 C296 218 328 210 328 176 Z" fill="url(#vtCyanGrad)" stroke="#e0f2fe" stroke-width="7" stroke-linejoin="round"/>
+              <rect x="164" y="160" width="184" height="18" rx="9" fill="#e0f2fe"/>
+              <rect x="218" y="218" width="76" height="82" rx="14" fill="none" stroke="#e0f2fe" stroke-width="9"/>
+              <rect x="247" y="218" width="18" height="114" fill="#38bdf8"/>
+              <rect x="234" y="252" width="44" height="14" rx="5" fill="#e0f2fe"/>
+              <rect x="150" y="316" width="22" height="88" rx="6" fill="#e0f2fe"/>
+              <rect x="340" y="316" width="22" height="88" rx="6" fill="#e0f2fe"/>
+              <rect x="172" y="340" width="22" height="40" fill="#38bdf8"/>
+              <rect x="318" y="340" width="22" height="40" fill="#38bdf8"/>
+              <polygon points="194,322 256,360 194,398" fill="url(#vtCyanGrad)" stroke="#e0f2fe" stroke-width="7" stroke-linejoin="round"/>
+              <polygon points="318,322 256,360 318,398" fill="url(#vtCyanGrad)" stroke="#e0f2fe" stroke-width="7" stroke-linejoin="round"/>
+              <circle cx="256" cy="360" r="20" fill="#0b111b" stroke="#e0f2fe" stroke-width="7"/>
+              <circle cx="256" cy="360" r="8" fill="#38bdf8"/>
+            </svg>
+          </div>
+          <div>
+            <div class="brand-title">Valve Tag Search Engine</div>
+            <div class="brand-sub hide-sm">Live Google Sheets Instrumentation Datasheet</div>
+          </div>
+          <span id="status-pill" class="status-pill syncing">
+            <span class="status-dot"></span>
+            <span id="status-text">Syncing...</span>
+          </span>
+        </div>
+
+        <div class="nav-actions">
+          <button id="btn-add-tag" type="button" class="btn btn-primary" title="Add a new valve tag">
+            <svg width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.4" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4" />
+            </svg>
+            <span>+ Add New Tag</span>
+          </button>
+
+          <button id="btn-write-setup" type="button" class="btn" title="Configure optional Apps Script webhook">
+            <span class="hide-sm">Webhook</span>
+            <span id="write-status-badge" class="write-badge readonly">Local Only</span>
+          </button>
+
+          <button id="btn-sync-now" type="button" class="btn" title="Fetch latest data from Google Sheet">
+            <svg id="sync-icon" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+            </svg>
+            <span class="hide-sm">Sync Now</span>
+          </button>
+
+          <button id="btn-sheet-link" type="button" class="btn" title="Configure Google Sheet Link">
+            <svg width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M13.828 10.172a4 4 0 00-5.656 0l-4 4a4 4 0 105.656 5.656l1.102-1.101m-.758-4.899a4 4 0 005.656 0l4-4a4 4 0 00-5.656-5.656l-1.1 1.1" />
+            </svg>
+            <span class="hide-sm">Sheet Link</span>
+          </button>
+
+          <button id="btn-upload-file" type="button" class="btn" title="Upload local Excel or CSV file">
+            <svg width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12" />
+            </svg>
+            <span class="hide-sm">Upload File</span>
+          </button>
+
+          <button id="btn-theme-toggle" type="button" class="btn" title="Toggle Dark / Light Mode">
+            <span id="theme-icon" style="display:flex;align-items:center;"></span>
+            <span id="theme-label" class="hide-sm">Light Mode</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Search & Smart Filter Bar -->
+      <div class="filter-bar">
+        <div class="filter-inner">
+          <div class="search-row">
+            <div class="search-box">
+              <span class="search-box-icon">
+                <svg width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-4.35-4.35M17 11a6 6 0 11-12 0 6 6 0 0112 0z" />
+                </svg>
+              </span>
+              <input
+                id="search-input"
+                type="text"
+                class="search-input"
+                autocomplete="off"
+                spellcheck="false"
+                placeholder="Search by Tag Name, Positioner, Actuator, Loop, Accessories, or Comments..."
+              />
+              <div class="search-right">
+                <button id="btn-clear-search" type="button" class="btn-clear-x hidden" title="Clear search (Esc)">
+                  <svg width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+                  </svg>
+                </button>
+                <kbd class="kbd hide-sm">/</kbd>
+              </div>
+            </div>
+            <div id="match-counter" class="match-counter mono">Showing <strong>0</strong> of 0 tags</div>
+          </div>
+
+          <div class="quick-filters-row">
+            <select id="filter-protocol" class="filter-select" title="Filter by Protocol">
+              <option value="">Protocol: All</option>
+            </select>
+            <select id="filter-positioner" class="filter-select" title="Filter by Positioner Type">
+              <option value="">Positioner: All</option>
+            </select>
+            <select id="filter-action" class="filter-select" title="Filter by Actuator Action">
+              <option value="">Actuator Action: All</option>
+            </select>
+
+            <div class="chip-group" id="bool-chips">
+              <button type="button" class="filter-chip" data-chip="solenoid">Has Solenoid</button>
+              <button type="button" class="filter-chip" data-chip="lockup">Has Lockup Relay</button>
+              <button type="button" class="filter-chip" data-chip="quickExhaust">Has Quick Exhaust</button>
+              <button type="button" class="filter-chip" data-chip="limitSwitch">Has Limit Switch</button>
+              <button type="button" class="filter-chip" data-chip="others">Has Others</button>
+              <button type="button" class="filter-chip" data-chip="comments">Has Comments</button>
+            </div>
+
+            <button id="btn-reset-filters" type="button" class="btn btn-sm hidden">Reset Filters</button>
+          </div>
+        </div>
+      </div>
+    </header>
+
+    <!-- Two-Pane Workspace -->
+    <main id="workspace" class="workspace">
+
+      <!-- Left Pane: Matching Tags -->
+      <aside class="sidebar no-print">
+        <div class="sidebar-header">
+          <span>Matched Valve Tags</span>
+          <span id="sidebar-count" class="mono">0</span>
+        </div>
+        <div id="tag-list" class="tag-list"></div>
+        <div id="load-more-bar" class="load-more-bar hidden">
+          <button id="btn-load-more" type="button" class="btn btn-sm" style="width:100%;justify-content:center;">Load More Tags</button>
+        </div>
+      </aside>
+
+      <!-- Right Pane: Engineering Datasheet / Table / Grid -->
+      <section class="detail-pane">
+        <div class="detail-toolbar no-print">
+          <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+            <button id="btn-mobile-back" type="button" class="btn btn-sm mobile-only">&larr; Back to Tags</button>
+            <div class="view-tabs">
+              <button type="button" class="view-tab active" data-view="datasheet">Grouped Datasheet</button>
+              <button type="button" class="view-tab" data-view="table">All Fields Table</button>
+              <button type="button" class="view-tab" data-view="grid">Filtered Grid</button>
+            </div>
+          </div>
+          <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+            <button id="btn-export-csv" type="button" class="btn btn-sm" title="Export currently filtered valves to CSV">Export CSV</button>
+            <button id="btn-export-xlsx" type="button" class="btn btn-sm" title="Export valves to Excel (.xlsx)">Export Excel (.xlsx)</button>
+            <button id="btn-print" type="button" class="btn btn-sm" title="Print or Save as PDF">Print / PDF</button>
+          </div>
+        </div>
+
+        <div id="detail-scroll" class="detail-scroll">
+          <div id="detail-root" class="detail-container"></div>
+        </div>
+      </section>
+
+    </main>
+  </div>
+
+  <!-- Toast Container -->
+  <div id="toast-container" class="toast-container no-print"></div>
+
+  <script>
+    (function () {
+      'use strict';
+
+      /* =======================================================================
+         1. CONSTANTS & DEFAULT CONFIGURATION
+         ======================================================================= */
+      const DEFAULT_SHEET_URL = 'https://docs.google.com/spreadsheets/d/1BDW3q7si0j7xil9NLDRf-kBMuREh5iVDOzGpplUThr4/edit?usp=sharing';
+      const DEFAULT_SHEET_ID = '1BDW3q7si0j7xil9NLDRf-kBMuREh5iVDOzGpplUThr4';
+      const DEFAULT_WEBAPP_URL = 'https://script.google.com/macros/s/AKfycbyp1HvqkXwYjoxyki4qs-DxbKYXZVWRFZgvB-LjcF0I-CMby9RN-3dux8LF__9p5RaRGQ/exec';
+      const STORAGE_THEME_KEY = 'vtse_theme_v4';
+      const STORAGE_CONFIG_KEY = 'vtse_sheet_config_v4';
+      const STORAGE_CACHE_KEY = 'vtse_sheet_cache_v4';
+      const STORAGE_LOCAL_TAGS_KEY = 'vtse_local_added_tags_v4';
+      const STORAGE_DELETED_TAGS_KEY = 'vtse_deleted_tags_v4';
+      const STORAGE_WEBAPP_KEY = 'vtse_webapp_url_v4';
+      const DEFAULT_REFRESH_MS = 60000; // 1 minute automatic sync
+      const PAGE_SIZE = 120;
+
+      const APPS_SCRIPT_CODE = `function doGet() {
+  return ContentService
+    .createTextOutput(JSON.stringify({ status: "ok", version: "v4-full-row-delete" }))
+    .setMimeType(ContentService.MimeType.JSON);
+}
+
+function doPost(e) {
+  try {
+    var data = (e && e.postData && e.postData.contents) ? JSON.parse(e.postData.contents) : {};
+    var ss = SpreadsheetApp.getActiveSpreadsheet();
+    var sheet = (data.sheetTab && ss.getSheetByName(data.sheetTab)) || ss.getSheets()[0];
+
+    // 1. Delete full row by Tag Name (Column B) and renumber Column A sequentially
+    if (data.action === "delete" && data.tagName) {
+      var targetTag = String(data.tagName).trim().toUpperCase();
+      var lastRow = sheet.getLastRow();
+      if (lastRow >= 3) {
+        var tags = sheet.getRange(3, 2, lastRow - 2, 1).getValues();
+        for (var i = tags.length - 1; i >= 0; i--) {
+          if (String(tags[i][0]).trim().toUpperCase() === targetTag) {
+            var rowToDelete = i + 3;
+            sheet.deleteRow(rowToDelete);
+            var newLastRow = sheet.getLastRow();
+            if (newLastRow >= 3) {
+              var count = newLastRow - 2;
+              var seqNumbers = [];
+              for (var k = 0; k < count; k++) {
+                seqNumbers.push([k + 1]);
+              }
+              sheet.getRange(3, 1, count, 1).setValues(seqNumbers);
+            }
+            return ContentService
+              .createTextOutput(JSON.stringify({ status: "ok", action: "delete", deleted: targetTag, row: rowToDelete }))
+              .setMimeType(ContentService.MimeType.JSON);
+          }
+        }
+      }
+      return ContentService
+        .createTextOutput(JSON.stringify({ status: "not_found", tag: targetTag }))
+        .setMimeType(ContentService.MimeType.JSON);
+    }
+
+    // 2. Add new valve tag row with sequential No.
+    var maxRow = Math.max(sheet.getLastRow(), 2);
+    var nextNo = (maxRow >= 3) ? (maxRow - 2 + 1) : 1;
+
+    var row = [
+      nextNo,
+      data.tagName || "",
+      data.manufacturer || "",
+      data.action || "",
+      data.movement || "",
+      data.failAction || "",
+      data.holeInput || "",
+      data.protocol || "",
+      data.posType || "",
+      data.relayType || "",
+      data.mounting || "",
+      data.solenoid || "0",
+      data.lockupRelay || "0",
+      data.quickExhaust || "0",
+      data.limitSwitch || "0",
+      data.others || "0",
+      data.controllerLoop || "",
+      data.comment || ""
+    ];
+
+    sheet.appendRow(row);
+    return ContentService
+      .createTextOutput(JSON.stringify({ status: "ok", action: "add", row: sheet.getLastRow(), no: nextNo }))
+      .setMimeType(ContentService.MimeType.JSON);
+  } catch (err) {
+    return ContentService
+      .createTextOutput(JSON.stringify({ status: "error", message: String(err) }))
+      .setMimeType(ContentService.MimeType.JSON);
+  }
+}`;
+
+      /* =======================================================================
+         2. APPLICATION STATE
+         ======================================================================= */
+      const state = {
+        config: {
+          url: DEFAULT_SHEET_URL,
+          sheetId: DEFAULT_SHEET_ID,
+          sheetTab: '',
+          refreshMs: DEFAULT_REFRESH_MS
+        },
+        webAppUrl: '',
+        localAddedTags: [],
+        deletedTagNames: [], // Uppercase tag names deleted locally
+        pendingDeleteRecord: null,
+        lastDeletedUndo: null,
+        wizardStep: 1,
+        sourceMode: 'syncing', // 'live' | 'cache' | 'local' | 'error' | 'syncing'
+        lastSyncTime: null,
+        isSyncing: false,
+        syncError: null,
+        refreshTimer: null,
+
+        // Parsed dataset
+        columns: [],
+        sheetRecords: [],
+        records: [],
+        generalNote: '',
+        colMap: {
+          tag: -1,
+          protocol: -1,
+          positionerType: -1,
+          actuatorAction: -1,
+          failAction: -1,
+          airInput: -1,
+          solenoid: -1,
+          lockup: -1,
+          quickExhaust: -1,
+          limitSwitch: -1,
+          others: -1,
+          comment: -1
+        },
+
+        // Search & Filter state
+        query: '',
+        filters: {
+          protocol: '',
+          positioner: '',
+          action: '',
+          solenoid: false,
+          lockup: false,
+          quickExhaust: false,
+          limitSwitch: false,
+          others: false,
+          comments: false
+        },
+        filtered: [],
+        visibleLimit: PAGE_SIZE,
+        selectedId: null,
+        activeView: 'datasheet',
+        noteExpanded: false
+      };
+
+      /* =======================================================================
+         3. DOM REFERENCES
+         ======================================================================= */
+      const el = {
+        fileInput: document.getElementById('file-input'),
+        dropOverlay: document.getElementById('drop-overlay'),
+        sheetModal: document.getElementById('sheet-modal'),
+        inputSheetUrl: document.getElementById('input-sheet-url'),
+        inputSheetTab: document.getElementById('input-sheet-tab'),
+        selectRefreshInterval: document.getElementById('select-refresh-interval'),
+        deleteModal: document.getElementById('delete-modal'),
+        deleteModalTag: document.getElementById('delete-modal-tag'),
+        deleteModalWebhookNote: document.getElementById('delete-modal-webhook-note'),
+        statusPill: document.getElementById('status-pill'),
+        statusText: document.getElementById('status-text'),
+        syncIcon: document.getElementById('sync-icon'),
+        btnSyncNow: document.getElementById('btn-sync-now'),
+        btnSheetLink: document.getElementById('btn-sheet-link'),
+        btnUploadFile: document.getElementById('btn-upload-file'),
+        btnThemeToggle: document.getElementById('btn-theme-toggle'),
+        themeIcon: document.getElementById('theme-icon'),
+        themeLabel: document.getElementById('theme-label'),
+        searchInput: document.getElementById('search-input'),
+        btnClearSearch: document.getElementById('btn-clear-search'),
+        matchCounter: document.getElementById('match-counter'),
+        filterProtocol: document.getElementById('filter-protocol'),
+        filterPositioner: document.getElementById('filter-positioner'),
+        filterAction: document.getElementById('filter-action'),
+        boolChips: document.getElementById('bool-chips'),
+        btnResetFilters: document.getElementById('btn-reset-filters'),
+        workspace: document.getElementById('workspace'),
+        sidebarCount: document.getElementById('sidebar-count'),
+        tagList: document.getElementById('tag-list'),
+        loadMoreBar: document.getElementById('load-more-bar'),
+        btnLoadMore: document.getElementById('btn-load-more'),
+        btnMobileBack: document.getElementById('btn-mobile-back'),
+        btnExportCsv: document.getElementById('btn-export-csv'),
+        btnExportXlsx: document.getElementById('btn-export-xlsx'),
+        btnPrint: document.getElementById('btn-print'),
+        btnAddTag: document.getElementById('btn-add-tag'),
+        btnWriteSetup: document.getElementById('btn-write-setup'),
+        writeStatusBadge: document.getElementById('write-status-badge'),
+        wizardModal: document.getElementById('wizard-modal'),
+        writeSetupModal: document.getElementById('write-setup-modal'),
+        inputWebAppUrl: document.getElementById('input-webapp-url'),
+        appsScriptPreview: document.getElementById('apps-script-preview'),
+        detailRoot: document.getElementById('detail-root'),
+        detailScroll: document.getElementById('detail-scroll'),
+        toastContainer: document.getElementById('toast-container')
+      };
+
+      /* =======================================================================
+         4. UTILITIES (HTML ESCAPE, HIGHLIGHT, TOAST, CLIPBOARD, TIME)
+         ======================================================================= */
+      function escapeHtml(str) {
+        if (str === null || str === undefined) return '';
+        return String(str)
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;')
+          .replace(/'/g, '&#39;');
+      }
+
+      function highlightText(text, query) {
+        const raw = String(text || '');
+        if (!query || !query.trim()) return escapeHtml(raw);
+        const terms = query.trim().split(/\s+/).filter(Boolean).map(t => t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'));
+        if (!terms.length) return escapeHtml(raw);
+        const regex = new RegExp('(' + terms.join('|') + ')', 'gi');
+        return escapeHtml(raw).replace(regex, '<mark class="hl">$1</mark>');
+      }
+
+      function showToast(message, type = 'info', actionBtn = null) {
+        const div = document.createElement('div');
+        div.className = 'toast ' + type;
+
+        const msgSpan = document.createElement('span');
+        msgSpan.textContent = message;
+        div.appendChild(msgSpan);
+
+        let timer = null;
+        const scheduleDismiss = (delay) => {
+          if (timer) clearTimeout(timer);
+          timer = setTimeout(() => {
+            div.style.opacity = '0';
+            div.style.transition = 'opacity 0.25s';
+            setTimeout(() => div.remove(), 260);
+          }, delay);
+        };
+
+        if (actionBtn && typeof actionBtn.onClick === 'function') {
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = 'toast-action-btn';
+          btn.textContent = actionBtn.label || 'Undo';
+          btn.addEventListener('click', () => {
+            if (timer) clearTimeout(timer);
+            div.remove();
+            actionBtn.onClick();
+          });
+          div.appendChild(btn);
+          scheduleDismiss(6000);
+        } else {
+          scheduleDismiss(3600);
+        }
+
+        el.toastContainer.appendChild(div);
+      }
+
+      function copyTextToClipboard(text, successMsg = 'Copied to clipboard') {
+        try {
+          const textarea = document.createElement('textarea');
+          textarea.value = text;
+          textarea.style.position = 'fixed';
+          textarea.style.opacity = '0';
+          document.body.appendChild(textarea);
+          textarea.select();
+          document.execCommand('copy');
+          document.body.removeChild(textarea);
+          showToast(successMsg, 'success');
+        } catch (err) {
+          showToast('Unable to copy to clipboard', 'error');
+        }
+      }
+
+      function formatTimeHHMM(date) {
+        if (!date) return '';
+        const d = new Date(date);
+        return d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+      }
+
+      function formatDateTime(date) {
+        if (!date) return '';
+        const d = new Date(date);
+        return d.toLocaleDateString() + ' ' + d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+      }
+
+      function extractSheetId(input) {
+        const trimmed = (input || '').trim();
+        if (!trimmed) return '';
+        const match = trimmed.match(/\/spreadsheets\/d\/([a-zA-Z0-9-_]+)/);
+        if (match && match[1]) return match[1];
+        if (/^[a-zA-Z0-9-_]{20,}$/.test(trimmed)) return trimmed;
+        return '';
+      }
+
+      function isInstalledValue(val) {
+        if (val === null || val === undefined) return false;
+        const s = String(val).trim().toLowerCase();
+        if (!s || s === '0' || s === '-' || s === 'no' || s === 'none' || s === 'n/a' || s === 'nil' || s === 'false') {
+          return false;
+        }
+        return true;
+      }
+
+      /* =======================================================================
+         5. THEME MANAGEMENT (DARK DEFAULT + LIGHT TOGGLE)
+         ======================================================================= */
+      function applyTheme(theme) {
+        const t = theme === 'light' ? 'light' : 'dark';
+        document.documentElement.setAttribute('data-theme', t);
+        try { localStorage.setItem(STORAGE_THEME_KEY, t); } catch (e) {}
+        if (t === 'dark') {
+          el.themeLabel.textContent = 'Light Mode';
+          el.themeIcon.innerHTML = '<svg width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 3v1m0 16v1m9-9h-1M4 12H3m15.364 6.364l-.707-.707M6.343 6.343l-.707-.707m12.728 0l-.707.707M6.343 17.657l-.707.707M16 12a4 4 0 11-8 0 4 4 0 018 0z"/></svg>';
+        } else {
+          el.themeLabel.textContent = 'Dark Mode';
+          el.themeIcon.innerHTML = '<svg width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M20.354 15.354A9 9 0 018.646 3.646 9.003 9.003 0 0012 21a9.003 9.003 0 008.354-5.646z"/></svg>';
+        }
+      }
+
+      function initTheme() {
+        let saved = 'dark';
+        try { saved = localStorage.getItem(STORAGE_THEME_KEY) || 'dark'; } catch (e) {}
+        applyTheme(saved);
+      }
+
+      /* =======================================================================
+         6. CONFIG, LOCAL TAGS, DELETED TAGS & OFFLINE CACHE PERSISTENCE
+         ======================================================================= */
+      function loadConfig() {
+        try {
+          const raw = localStorage.getItem(STORAGE_CONFIG_KEY);
+          if (raw) {
+            const parsed = JSON.parse(raw);
+            if (parsed.sheetId) {
+              state.config = {
+                url: parsed.url || DEFAULT_SHEET_URL,
+                sheetId: parsed.sheetId,
+                sheetTab: parsed.sheetTab || '',
+                refreshMs: parsed.refreshMs !== undefined ? Number(parsed.refreshMs) : DEFAULT_REFRESH_MS
+              };
+            }
+          }
+          const savedWebApp = localStorage.getItem(STORAGE_WEBAPP_KEY);
+          state.webAppUrl = (savedWebApp !== null && savedWebApp.trim() !== '')
+            ? savedWebApp.trim()
+            : DEFAULT_WEBAPP_URL;
+
+          const rawLocalTags = localStorage.getItem(STORAGE_LOCAL_TAGS_KEY);
+          if (rawLocalTags) {
+            const parsedTags = JSON.parse(rawLocalTags);
+            if (Array.isArray(parsedTags)) state.localAddedTags = parsedTags;
+          }
+
+          const rawDeletedTags = localStorage.getItem(STORAGE_DELETED_TAGS_KEY);
+          if (rawDeletedTags) {
+            const parsedDeleted = JSON.parse(rawDeletedTags);
+            if (Array.isArray(parsedDeleted)) {
+              state.deletedTagNames = parsedDeleted.map(t => String(t).trim().toUpperCase()).filter(Boolean);
+            }
+          }
+        } catch (e) {}
+      }
+
+      function saveConfig() {
+        try {
+          localStorage.setItem(STORAGE_CONFIG_KEY, JSON.stringify(state.config));
+        } catch (e) {}
+      }
+
+      function saveLocalAddedTags() {
+        try {
+          localStorage.setItem(STORAGE_LOCAL_TAGS_KEY, JSON.stringify(state.localAddedTags));
+        } catch (e) {}
+      }
+
+      function saveDeletedTagNames() {
+        try {
+          localStorage.setItem(STORAGE_DELETED_TAGS_KEY, JSON.stringify(state.deletedTagNames));
+        } catch (e) {}
+      }
+
+      function saveCache(grid) {
+        try {
+          const payload = {
+            sheetId: state.config.sheetId,
+            sheetTab: state.config.sheetTab,
+            timestamp: Date.now(),
+            grid: grid
+          };
+          localStorage.setItem(STORAGE_CACHE_KEY, JSON.stringify(payload));
+        } catch (e) {}
+      }
+
+      function loadCache() {
+        try {
+          const raw = localStorage.getItem(STORAGE_CACHE_KEY);
+          if (!raw) return null;
+          const parsed = JSON.parse(raw);
+          if (parsed && Array.isArray(parsed.grid) && parsed.grid.length > 0) {
+            return parsed;
+          }
+        } catch (e) {}
+        return null;
+      }
+
+      /* =======================================================================
+         7. RESILIENT 3-TIER GOOGLE SHEETS FETCHER
+         ======================================================================= */
+      function gvizResponseToGrid(resp) {
+        if (!resp || resp.status === 'error' || !resp.table) {
+          const msg = resp && resp.errors && resp.errors[0] ? resp.errors[0].detailed_message || resp.errors[0].message : 'Invalid GViz response';
+          throw new Error(msg);
+        }
+        const rows = resp.table.rows || [];
+        const cols = resp.table.cols || [];
+        const grid = [];
+
+        const headerLabels = cols.map(c => (c && c.label ? String(c.label).trim() : ''));
+        grid.push(headerLabels);
+
+        for (let r = 0; r < rows.length; r++) {
+          const rowObj = rows[r];
+          const cells = (rowObj && rowObj.c) ? rowObj.c : [];
+          const outRow = [];
+          for (let c = 0; c < cols.length; c++) {
+            const cell = cells[c];
+            if (!cell || (cell.v === null && cell.f === undefined)) {
+              outRow.push('');
+            } else if (cell.f !== undefined && cell.f !== null && String(cell.f).trim() !== '') {
+              outRow.push(String(cell.f).trim());
+            } else if (cell.v !== undefined && cell.v !== null) {
+              outRow.push(String(cell.v).trim());
+            } else {
+              outRow.push('');
+            }
+          }
+          grid.push(outRow);
+        }
+        return { grid, isGvizHeaders2: true };
+      }
+
+      // Tier 1: Direct CSV Export
+      async function fetchViaDirectCsv(sheetId, sheetTab) {
+        const bust = '&_t=' + Date.now();
+        let url = 'https://docs.google.com/spreadsheets/d/' + encodeURIComponent(sheetId) + '/export?format=csv&gid=0' + bust;
+        if (sheetTab && sheetTab.trim()) {
+          url = 'https://docs.google.com/spreadsheets/d/' + encodeURIComponent(sheetId) +
+            '/gviz/tq?tqx=out:csv&sheet=' + encodeURIComponent(sheetTab.trim()) + bust;
+        }
+        const res = await fetch(url, { mode: 'cors', cache: 'no-store' });
+        if (!res.ok) throw new Error('HTTP ' + res.status);
+        const text = await res.text();
+        if (text.trim().startsWith('<!DOCTYPE') || text.trim().startsWith('<html')) {
+          throw new Error('Sheet returned HTML login page (Restricted access)');
+        }
+        return { grid: parseRFC4180Csv(text), isGvizHeaders2: false };
+      }
+
+      // Tier 2: JSONP via dynamic <script> tag with headers=2
+      function fetchViaJsonp(sheetId, sheetTab) {
+        return new Promise((resolve, reject) => {
+          const cbName = '__vtse_gviz_cb_' + Date.now() + '_' + Math.floor(Math.random() * 100000);
+          let settled = false;
+          const script = document.createElement('script');
+
+          const cleanup = () => {
+            if (script.parentNode) script.parentNode.removeChild(script);
+            try { delete window[cbName]; } catch (e) { window[cbName] = undefined; }
+          };
+
+          const timer = setTimeout(() => {
+            if (settled) return;
+            settled = true;
+            cleanup();
+            reject(new Error('JSONP request timed out (8s)'));
+          }, 8000);
+
+          window[cbName] = function (resp) {
+            if (settled) return;
+            settled = true;
+            clearTimeout(timer);
+            cleanup();
+            try {
+              resolve(gvizResponseToGrid(resp));
+            } catch (err) {
+              reject(err);
+            }
+          };
+
+          script.onerror = function () {
+            if (settled) return;
+            settled = true;
+            clearTimeout(timer);
+            cleanup();
+            reject(new Error('JSONP script failed to load'));
+          };
+
+          let url = 'https://docs.google.com/spreadsheets/d/' + encodeURIComponent(sheetId) +
+            '/gviz/tq?tqx=out:json;responseHandler:' + cbName + '&headers=2&_t=' + Date.now();
+          if (sheetTab && sheetTab.trim()) {
+            url += '&sheet=' + encodeURIComponent(sheetTab.trim());
+          }
+          script.src = url;
+          document.head.appendChild(script);
+        });
+      }
+
+      // Tier 3: Fetch GViz JSON with headers=2
+      async function fetchViaGvizJson(sheetId, sheetTab) {
+        let url = 'https://docs.google.com/spreadsheets/d/' + encodeURIComponent(sheetId) +
+          '/gviz/tq?tqx=out:json&headers=2&_t=' + Date.now();
+        if (sheetTab && sheetTab.trim()) {
+          url += '&sheet=' + encodeURIComponent(sheetTab.trim());
+        }
+        const res = await fetch(url, { mode: 'cors', cache: 'no-store' });
+        if (!res.ok) throw new Error('HTTP ' + res.status);
+        const text = await res.text();
+        const match = text.match(/google\.visualization\.Query\.setResponse\(([\s\S]*)\);?\s*$/);
+        if (!match || !match[1]) throw new Error('Unexpected GViz JSON format');
+        const json = JSON.parse(match[1]);
+        return gvizResponseToGrid(json);
+      }
+
+      // RFC-4180 CSV Parser
+      function parseRFC4180Csv(text) {
+        const rows = [];
+        let row = [];
+        let field = '';
+        let inQuotes = false;
+        let i = 0;
+        const len = text.length;
+
+        while (i < len) {
+          const ch = text[i];
+          if (inQuotes) {
+            if (ch === '"') {
+              if (i + 1 < len && text[i + 1] === '"') {
+                field += '"';
+                i += 2;
+              } else {
+                inQuotes = false;
+                i++;
+              }
+            } else {
+              field += ch;
+              i++;
+            }
+          } else {
+            if (ch === '"') {
+              inQuotes = true;
+              i++;
+            } else if (ch === ',') {
+              row.push(field.trim());
+              field = '';
+              i++;
+            } else if (ch === '\r') {
+              if (i + 1 < len && text[i + 1] === '\n') i++;
+              row.push(field.trim());
+              rows.push(row);
+              row = [];
+              field = '';
+              i++;
+            } else if (ch === '\n') {
+              row.push(field.trim());
+              rows.push(row);
+              row = [];
+              field = '';
+              i++;
+            } else {
+              field += ch;
+              i++;
+            }
+          }
+        }
+        if (field.length > 0 || row.length > 0) {
+          row.push(field.trim());
+          rows.push(row);
+        }
+        return rows;
+      }
+
+      function formatRefreshLabel(ms) {
+        if (!ms || ms <= 0) return '';
+        const mins = Math.round(ms / 60000);
+        return ' \u2022 Auto ' + mins + 'm';
+      }
+
+      async function syncFromGoogleSheet(silent = false) {
+        if (state.isSyncing) return;
+        state.isSyncing = true;
+        state.syncError = null;
+        if (!silent) {
+          setStatus('syncing', 'Syncing...');
+        }
+        el.syncIcon.classList.add('spin');
+        el.btnSyncNow.disabled = true;
+
+        const { sheetId, sheetTab } = state.config;
+        let result = null;
+        let lastErr = null;
+
+        try {
+          try {
+            result = await fetchViaDirectCsv(sheetId, sheetTab);
+          } catch (e1) {
+            lastErr = e1;
+            try {
+              result = await fetchViaJsonp(sheetId, sheetTab);
+            } catch (e2) {
+              lastErr = e2;
+              result = await fetchViaGvizJson(sheetId, sheetTab);
+            }
+          }
+
+          if (!result || !result.grid || result.grid.length < 2) {
+            throw new Error('Spreadsheet appears empty or has fewer than 2 rows.');
+          }
+
+          parseGridIntoState(result.grid, { isGvizHeaders2: result.isGvizHeaders2 });
+          state.sourceMode = 'live';
+          state.lastSyncTime = Date.now();
+          saveCache(result.grid);
+          setStatus(
+            'live',
+            'Live Synced \u2022 ' + state.records.length + ' Valves \u2022 ' +
+            formatTimeHHMM(state.lastSyncTime) + formatRefreshLabel(state.config.refreshMs)
+          );
+          if (!silent) showToast('Synced ' + state.records.length + ' valves from Google Sheets', 'success');
+        } catch (err) {
+          state.syncError = err ? err.message : (lastErr ? lastErr.message : 'Unable to reach Google Sheet');
+          const cached = loadCache();
+          if (cached && cached.grid && cached.grid.length > 1) {
+            parseGridIntoState(cached.grid, { isGvizHeaders2: false });
+            state.sourceMode = 'cache';
+            state.lastSyncTime = cached.timestamp;
+            setStatus('cache', 'Offline Cache \u2022 ' + formatDateTime(cached.timestamp) + formatRefreshLabel(state.config.refreshMs));
+            if (!silent) showToast('Live sync failed. Loaded offline cache.', 'warning');
+          } else {
+            state.sourceMode = 'error';
+            ensureDefaultSchemaWhenEmpty();
+            mergeLocalTagsIntoRecords();
+            setStatus('error', state.records.length ? 'Local Tags Only' : 'Sync Required');
+            renderAll();
+          }
+        } finally {
+          state.isSyncing = false;
+          el.syncIcon.classList.remove('spin');
+          el.btnSyncNow.disabled = false;
+        }
+      }
+
+      /* =======================================================================
+         8. EXACT ROW-2 HEADLINE PARSER & VALVE DATA SCHEMA MAPPER
+         ======================================================================= */
+      const VALVE_SHEET_SCHEMA = [
+        { index: 1,  group: 'General',         label: 'Tag Name' },
+        { index: 2,  group: 'Actuator',        label: 'Manufacturer' },
+        { index: 3,  group: 'Actuator',        label: 'Action' },
+        { index: 4,  group: 'Actuator',        label: 'Movement' },
+        { index: 5,  group: 'Actuator',        label: 'Valve Action w/o Aux. Energy' },
+        { index: 6,  group: 'Actuator',        label: 'Hole of Input (Up/Down)' },
+        { index: 7,  group: 'Positioner',      label: 'FF / HART' },
+        { index: 8,  group: 'Positioner',      label: 'Type No.' },
+        { index: 9,  group: 'Positioner',      label: 'Relay Type' },
+        { index: 10, group: 'Positioner',      label: 'Mounting' },
+        { index: 11, group: 'Accessories',     label: 'Solenoid' },
+        { index: 12, group: 'Accessories',     label: 'Lockup Relay' },
+        { index: 13, group: 'Accessories',     label: 'Quick Exhaust' },
+        { index: 14, group: 'Accessories',     label: 'Limit Switch' },
+        { index: 15, group: 'Accessories',     label: 'Others' },
+        { index: 16, group: 'Controller Loop', label: 'Action' },
+        { index: 17, group: 'Comment',         label: 'Comment' }
+      ];
+
+      function ensureDefaultSchemaWhenEmpty() {
+        if (state.columns.length > 0) return;
+        state.columns = VALVE_SHEET_SCHEMA.map((spec, idx) => ({
+          index: idx,
+          group: spec.group,
+          label: spec.label,
+          displayLabel: spec.label
+        }));
+        state.colMap = {
+          tag: 0,
+          protocol: 6,
+          positionerType: 7,
+          actuatorAction: 2,
+          failAction: 4,
+          airInput: 5,
+          solenoid: 10,
+          lockup: 11,
+          quickExhaust: 12,
+          limitSwitch: 13,
+          others: 14,
+          comment: 16
+        };
+      }
+
+      function cleanHeaderLabel(raw) {
+        let s = String(raw || '').trim();
+        s = s.replace(/^(actuator|positioner|accessories|controller\s*loop)\s+/i, '').trim();
+        if (/^maufacturer$/i.test(s)) return 'Manufacturer';
+        if (/^(lookup|lockup|block)\s*relay$/i.test(s)) return 'Lockup Relay';
+        return s;
+      }
+
+      function normalizeGroupName(raw) {
+        const s = String(raw || '').trim();
+        if (!s) return '';
+        if (/actuator/i.test(s)) return 'Actuator';
+        if (/positioner/i.test(s)) return 'Positioner';
+        if (/accessor/i.test(s)) return 'Accessories';
+        if (/controller\s*loop|loop/i.test(s)) return 'Controller Loop';
+        if (/comment|remark|note/i.test(s)) return 'Comment';
+        return s;
+      }
+
+      function isStandardValveSheet(row1, row2, isGvizHeaders2) {
+        const combined = ((row1 || []).join(' ') + ' ' + (row2 || []).join(' ')).toLowerCase();
+        const hasTag = /tag\s*name/.test(combined);
+        const hasActuator = /actuator|movement|aux\.?\s*energy/.test(combined);
+        const hasPositioner = /positioner|ff\s*\/\s*hart|relay\s*type/.test(combined);
+        return hasTag && (hasActuator || hasPositioner) && row1.length >= 16;
+      }
+
+      function buildRecordFromValues(vals, meta) {
+        const colMap = state.colMap;
+        const tagVal = (vals[colMap.tag] || '').trim();
+        if (!tagVal) return null;
+
+        const hasSolenoid = colMap.solenoid >= 0 && isInstalledValue(vals[colMap.solenoid]);
+        const hasLockup = colMap.lockup >= 0 && isInstalledValue(vals[colMap.lockup]);
+        const hasQuickExhaust = colMap.quickExhaust >= 0 && isInstalledValue(vals[colMap.quickExhaust]);
+        const hasLimitSwitch = colMap.limitSwitch >= 0 && isInstalledValue(vals[colMap.limitSwitch]);
+        const hasOthers = colMap.others >= 0 && isInstalledValue(vals[colMap.others]);
+        const hasComments = colMap.comment >= 0 && Boolean(vals[colMap.comment]);
+
+        const extraTokens = [];
+        if (hasSolenoid) extraTokens.push('solenoid');
+        if (hasLockup) extraTokens.push('lockup relay lookup relay block relay');
+        if (hasQuickExhaust) extraTokens.push('quick exhaust');
+        if (hasLimitSwitch) extraTokens.push('limit switch');
+        if (hasOthers) extraTokens.push('others airlock');
+
+        return {
+          _id: meta.id,
+          _isLocal: Boolean(meta.isLocal),
+          _sourcePayload: meta.sourcePayload || null,
+          tag: tagVal,
+          values: vals,
+          searchBlob: (vals.join(' ') + ' ' + extraTokens.join(' ')).toLowerCase(),
+          protocol: colMap.protocol >= 0 ? vals[colMap.protocol] : '',
+          positionerType: colMap.positionerType >= 0 ? vals[colMap.positionerType] : '',
+          actuatorAction: colMap.actuatorAction >= 0 ? vals[colMap.actuatorAction] : '',
+          failAction: colMap.failAction >= 0 ? vals[colMap.failAction] : '',
+          airInput: colMap.airInput >= 0 ? vals[colMap.airInput] : '',
+          hasSolenoid,
+          hasLockup,
+          hasQuickExhaust,
+          hasLimitSwitch,
+          hasOthers,
+          hasComments
+        };
+      }
+
+      function payloadToColumnValues(p) {
+        const standardMap = {
+          'tag name': p.tagName,
+          'manufacturer': p.manufacturer,
+          'action': p.action,
+          'movement': p.movement,
+          'valve action w/o aux. energy': p.failAction,
+          'hole of input (up/down)': p.holeInput,
+          'ff / hart': p.protocol,
+          'type no.': p.posType,
+          'relay type': p.relayType,
+          'mounting': p.mounting,
+          'solenoid': p.solenoid,
+          'lockup relay': p.lockupRelay,
+          'quick exhaust': p.quickExhaust,
+          'limit switch': p.limitSwitch,
+          'others': p.others,
+          'controller loop': p.controllerLoop,
+          'comment': p.comment
+        };
+
+        return state.columns.map((col, idx) => {
+          if (idx === state.colMap.tag) return p.tagName;
+          const lbl = col.displayLabel.toLowerCase();
+          if (col.group === 'Controller Loop') return p.controllerLoop;
+          if (standardMap[lbl] !== undefined) return standardMap[lbl];
+          return '';
+        });
+      }
+
+      function mergeLocalTagsIntoRecords() {
+        ensureDefaultSchemaWhenEmpty();
+        const deletedSet = new Set(state.deletedTagNames.map(t => t.toUpperCase()));
+        const sheetTagSet = new Set(
+          state.sheetRecords
+            .map(r => (r.tag || '').trim().toUpperCase())
+            .filter(Boolean)
+        );
+        const existingUpper = new Set();
+        const merged = [];
+
+        // Reconcile localAddedTags against live Google Sheet:
+        // Once a tag has been synced to the sheet (or removed directly from the sheet),
+        // prune it from localAddedTags so deletions in Google Sheets mirror immediately.
+        if (state.sourceMode === 'live' && state.sheetRecords.length > 0 && state.localAddedTags.length > 0) {
+          const now = Date.now();
+          const remainingLocal = [];
+          let prunedCount = 0;
+
+          state.localAddedTags.forEach(p => {
+            const upper = (p.tagName || '').trim().toUpperCase();
+            if (!upper) return;
+            if (sheetTagSet.has(upper)) {
+              // Now present in the live Google Sheet; no need to keep a separate local copy
+              prunedCount++;
+              return;
+            }
+            const ageMs = now - Number(p._createdAt || 0);
+            if (!p._syncedToSheet && p._createdAt && ageMs < 90000) {
+              // Newly submitted within the last 90s; keep briefly while Google Sheets CSV/GViz cache updates
+              remainingLocal.push(p);
+            } else {
+              // Was previously synced or deleted directly from the Google Sheet -> remove from web page
+              prunedCount++;
+            }
+          });
+
+          if (prunedCount > 0) {
+            state.localAddedTags = remainingLocal;
+            saveLocalAddedTags();
+          }
+        }
+
+        state.localAddedTags.forEach((p, idx) => {
+          const upper = (p.tagName || '').trim().toUpperCase();
+          if (!upper || deletedSet.has(upper) || existingUpper.has(upper)) return;
+          existingUpper.add(upper);
+          const vals = payloadToColumnValues(p);
+          const rec = buildRecordFromValues(vals, {
+            id: p._localId || ('local_' + idx + '_' + upper),
+            isLocal: true,
+            sourcePayload: Object.assign({}, p)
+          });
+          if (rec) merged.push(rec);
+        });
+
+        state.sheetRecords.forEach(rec => {
+          const upper = (rec.tag || '').trim().toUpperCase();
+          if (!upper || deletedSet.has(upper) || existingUpper.has(upper)) return;
+          existingUpper.add(upper);
+          merged.push(rec);
+        });
+
+        state.records = merged;
+      }
+
+      function parseGridIntoState(rawGrid, options = {}) {
+        const isGvizHeaders2 = Boolean(options.isGvizHeaders2);
+        const maxCols = rawGrid.reduce((m, r) => Math.max(m, (r || []).length), 0);
+        const grid = rawGrid.map(r => {
+          const arr = Array.isArray(r) ? r.slice() : [];
+          while (arr.length < maxCols) arr.push('');
+          return arr.map(v => (v === null || v === undefined) ? '' : String(v).trim());
+        });
+
+        let headerRowIdx = 0;
+        for (let r = 0; r < Math.min(grid.length, 10); r++) {
+          if (grid[r].filter(c => c !== '').length >= 2) {
+            headerRowIdx = r;
+            break;
+          }
+        }
+
+        const row1 = grid[headerRowIdx] || [];
+        const row2 = grid[headerRowIdx + 1] || [];
+        let generalNote = '';
+        const columns = [];
+        let dataStartIdx = headerRowIdx + 1;
+
+        if (isStandardValveSheet(row1, row2, isGvizHeaders2)) {
+          dataStartIdx = isGvizHeaders2 ? headerRowIdx + 1 : headerRowIdx + 2;
+
+          for (let c = 18; c < maxCols; c++) {
+            const noteCandidate = isGvizHeaders2
+              ? (row1[c] || '')
+              : [row1[c], row2[c]].filter(Boolean).join('\n').trim();
+            if (noteCandidate && noteCandidate.length > 12) {
+              generalNote = generalNote ? (generalNote + '\n\n' + noteCandidate) : noteCandidate;
+            }
+          }
+
+          VALVE_SHEET_SCHEMA.forEach(spec => {
+            if (spec.index >= maxCols) return;
+            const rawFromSheet = isGvizHeaders2 ? row1[spec.index] : row2[spec.index];
+            const cleaned = cleanHeaderLabel(rawFromSheet);
+            const finalLabel = (cleaned && !/^column\s*\d+$/i.test(cleaned)) ? cleaned : spec.label;
+            columns.push({
+              index: spec.index,
+              group: spec.group,
+              label: rawFromSheet || spec.label,
+              displayLabel: finalLabel
+            });
+          });
+        } else {
+          const row1Text = row1.join(' ').toLowerCase();
+          const row2Text = row2.join(' ').toLowerCase();
+          const isTwoRow = !isGvizHeaders2 && /(actuator|positioner|accessories)/.test(row1Text) &&
+            /(manufacturer|maufacturer|hart|solenoid|movement|relay|exhaust|limit)/.test(row2Text);
+          dataStartIdx = isTwoRow ? headerRowIdx + 2 : headerRowIdx + 1;
+          const previewData = grid.slice(dataStartIdx).filter(r => r.some(cell => cell !== ''));
+
+          let currentGroup = '';
+          for (let c = 0; c < maxCols; c++) {
+            const h1 = row1[c] || '';
+            const h2 = isTwoRow ? (row2[c] || '') : '';
+            const hasDataBelow = previewData.some(r => (r[c] || '') !== '');
+
+            if (c === 0 && /^(no\.?|#|sr\.?|s\/n)$/i.test(h1 || h2)) continue;
+
+            if (!hasDataBelow && ((h2 && h2.length > 25) || /general\s*comment/i.test(h1 + ' ' + h2))) {
+              const noteText = [h1, h2].filter(Boolean).join('\n').trim();
+              if (noteText) generalNote = generalNote ? (generalNote + '\n\n' + noteText) : noteText;
+              continue;
+            }
+
+            if (isTwoRow && h1) currentGroup = normalizeGroupName(h1);
+            if (!h1 && !h2 && !hasDataBelow) continue;
+
+            const rawLabel = (isTwoRow ? (h2 || h1) : h1) || ('Field ' + (c + 1));
+            const displayLabel = cleanHeaderLabel(rawLabel);
+            const group = isTwoRow ? (currentGroup || inferGroupFromHeader(displayLabel)) : inferGroupFromHeader(displayLabel);
+
+            columns.push({
+              index: c,
+              group: group,
+              label: rawLabel,
+              displayLabel: displayLabel
+            });
+          }
+        }
+
+        const dataRows = grid.slice(dataStartIdx).filter(r => r.some(cell => cell !== ''));
+
+        const colMap = {
+          tag: -1,
+          protocol: -1,
+          positionerType: -1,
+          actuatorAction: -1,
+          failAction: -1,
+          airInput: -1,
+          solenoid: -1,
+          lockup: -1,
+          quickExhaust: -1,
+          limitSwitch: -1,
+          others: -1,
+          comment: -1
+        };
+
+        columns.forEach((col, i) => {
+          const g = col.group.toLowerCase();
+          const l = col.displayLabel.toLowerCase();
+          if (colMap.tag === -1 && /(tag\s*name|valve\s*tag|^tag$|equipment\s*tag)/i.test(l)) colMap.tag = i;
+          if (colMap.protocol === -1 && /(ff\s*\/\s*hart|protocol|hart|signal)/i.test(l)) colMap.protocol = i;
+          if (colMap.positionerType === -1 && g === 'positioner' && /(type|model)/i.test(l)) colMap.positionerType = i;
+          if (colMap.actuatorAction === -1 && g === 'actuator' && /^action$/i.test(l)) colMap.actuatorAction = i;
+          if (colMap.failAction === -1 && /(w\/o\s*aux|fail|failure)/i.test(l)) colMap.failAction = i;
+          if (colMap.airInput === -1 && /(hole\s*of\s*input|air\s*input|port)/i.test(l)) colMap.airInput = i;
+          if (colMap.solenoid === -1 && /solenoid/i.test(l)) colMap.solenoid = i;
+          if (colMap.lockup === -1 && /(lockup|lookup|block)\s*relay/i.test(l)) colMap.lockup = i;
+          if (colMap.quickExhaust === -1 && /quick\s*exhaust/i.test(l)) colMap.quickExhaust = i;
+          if (colMap.limitSwitch === -1 && /limit\s*switch/i.test(l)) colMap.limitSwitch = i;
+          if (colMap.others === -1 && g === 'accessories' && /other/i.test(l)) colMap.others = i;
+          if (colMap.comment === -1 && /(comment|remark|note)/i.test(l)) colMap.comment = i;
+        });
+
+        if (colMap.tag === -1 && columns.length > 0) colMap.tag = 0;
+
+        state.columns = columns;
+        state.colMap = colMap;
+        state.generalNote = generalNote;
+
+        const sheetRecords = [];
+        dataRows.forEach((row, idx) => {
+          const vals = columns.map(col => row[col.index] || '');
+          const rec = buildRecordFromValues(vals, { id: 'sheet_' + idx, isLocal: false });
+          if (rec) sheetRecords.push(rec);
+        });
+
+        state.sheetRecords = sheetRecords;
+        mergeLocalTagsIntoRecords();
+
+        populateDynamicFilters();
+        applyFiltersAndSearch();
+      }
+
+      function inferGroupFromHeader(label) {
+        const l = label.toLowerCase();
+        if (/(actuator|manufacturer|movement|aux|input|fail)/i.test(l)) return 'Actuator';
+        if (/(positioner|hart|relay\s*type|mounting)/i.test(l)) return 'Positioner';
+        if (/(solenoid|lockup|lookup|exhaust|limit\s*switch|other)/i.test(l)) return 'Accessories';
+        if (/(loop|controller)/i.test(l)) return 'Controller Loop';
+        if (/(comment|remark|note)/i.test(l)) return 'Comment';
+        return 'General';
+      }
+
+      /* =======================================================================
+         9. DYNAMIC FILTERS & INSTANT SEARCH
+         ======================================================================= */
+      function populateSelect(selectEl, prefix, values, currentVal) {
+        const unique = Array.from(new Set(values.filter(Boolean))).sort((a, b) => a.localeCompare(b));
+        selectEl.innerHTML = '<option value="">' + escapeHtml(prefix) + ': All</option>';
+        unique.forEach(v => {
+          const opt = document.createElement('option');
+          opt.value = v;
+          opt.textContent = v;
+          if (v === currentVal) opt.selected = true;
+          selectEl.appendChild(opt);
+        });
+        selectEl.classList.toggle('hidden', unique.length === 0);
+      }
+
+      function populateDynamicFilters() {
+        populateSelect(el.filterProtocol, 'Protocol', state.records.map(r => r.protocol), state.filters.protocol);
+        populateSelect(el.filterPositioner, 'Positioner', state.records.map(r => r.positionerType), state.filters.positioner);
+        populateSelect(el.filterAction, 'Actuator Action', state.records.map(r => r.actuatorAction), state.filters.action);
+
+        const chipVisibility = {
+          solenoid: state.colMap.solenoid >= 0,
+          lockup: state.colMap.lockup >= 0,
+          quickExhaust: state.colMap.quickExhaust >= 0,
+          limitSwitch: state.colMap.limitSwitch >= 0,
+          others: state.colMap.others >= 0,
+          comments: state.colMap.comment >= 0
+        };
+        el.boolChips.querySelectorAll('.filter-chip').forEach(btn => {
+          const key = btn.getAttribute('data-chip');
+          btn.classList.toggle('hidden', !chipVisibility[key]);
+        });
+      }
+
+      function hasActiveFilters() {
+        const f = state.filters;
+        return Boolean(
+          state.query.trim() || f.protocol || f.positioner || f.action ||
+          f.solenoid || f.lockup || f.quickExhaust || f.limitSwitch || f.others || f.comments
+        );
+      }
+
+      function applyFiltersAndSearch() {
+        const previousSelectedRec = state.records.find(r => r._id === state.selectedId) ||
+          state.filtered.find(r => r._id === state.selectedId);
+        const previousSelectedTagUpper = previousSelectedRec ? previousSelectedRec.tag.trim().toUpperCase() : '';
+
+        const q = state.query.trim().toLowerCase();
+        const terms = q ? q.split(/\s+/).filter(Boolean) : [];
+        const f = state.filters;
+
+        const matched = state.records.filter(rec => {
+          if (f.protocol && rec.protocol !== f.protocol) return false;
+          if (f.positioner && rec.positionerType !== f.positioner) return false;
+          if (f.action && rec.actuatorAction !== f.action) return false;
+          if (f.solenoid && !rec.hasSolenoid) return false;
+          if (f.lockup && !rec.hasLockup) return false;
+          if (f.quickExhaust && !rec.hasQuickExhaust) return false;
+          if (f.limitSwitch && !rec.hasLimitSwitch) return false;
+          if (f.others && !rec.hasOthers) return false;
+          if (f.comments && !rec.hasComments) return false;
+
+          if (terms.length > 0) {
+            for (let i = 0; i < terms.length; i++) {
+              if (!rec.searchBlob.includes(terms[i])) return false;
+            }
+          }
+          return true;
+        });
+
+        state.filtered = matched;
+        state.visibleLimit = PAGE_SIZE;
+
+        if (matched.length > 0) {
+          const sameIdMatch = matched.find(r => r._id === state.selectedId);
+          const sameTagMatch = previousSelectedTagUpper
+            ? matched.find(r => r.tag.trim().toUpperCase() === previousSelectedTagUpper)
+            : null;
+
+          if (sameIdMatch) {
+            state.selectedId = sameIdMatch._id;
+          } else if (sameTagMatch) {
+            state.selectedId = sameTagMatch._id;
+          } else {
+            state.selectedId = matched[0]._id;
+          }
+        } else {
+          state.selectedId = null;
+        }
+
+        el.btnClearSearch.classList.toggle('hidden', !state.query);
+        el.btnResetFilters.classList.toggle('hidden', !hasActiveFilters());
+        renderAll();
+      }
+
+      /* =======================================================================
+         10. RENDERING (STATUS, SIDEBAR, DATASHEET, TABLE, GRID, DIAGNOSTIC)
+         ======================================================================= */
+      function setStatus(mode, text) {
+        el.statusPill.className = 'status-pill ' + mode;
+        el.statusText.textContent = text;
+      }
+
+      function renderAll() {
+        el.matchCounter.innerHTML = 'Showing <strong>' + state.filtered.length + '</strong> of ' + state.records.length + ' tags';
+        el.sidebarCount.textContent = state.filtered.length;
+        renderSidebar();
+        renderDetailPane();
+      }
+
+      function renderSidebar() {
+        if (state.sourceMode === 'error' && state.records.length === 0) {
+          el.tagList.innerHTML = '<div class="empty-state" style="padding:30px 12px;"><p style="font-size:12.5px;">Waiting for Google Sheet sync...</p></div>';
+          el.loadMoreBar.classList.add('hidden');
+          return;
+        }
+
+        if (state.filtered.length === 0) {
+          const q = state.query.trim();
+          el.tagList.innerHTML =
+            '<div class="empty-state" style="padding:32px 14px;">' +
+              '<p style="font-size:13px;font-weight:600;color:var(--text-primary);margin-bottom:4px;">No matching tags</p>' +
+              '<p style="font-size:12px;margin-bottom:12px;">Try adjusting your search or quick filters.</p>' +
+              (q ? '<button id="btn-empty-add-tag" type="button" class="btn btn-sm btn-primary">+ Add \'' + escapeHtml(q.toUpperCase()) + '\' as New Tag</button>' : '') +
+            '</div>';
+          const addBtn = document.getElementById('btn-empty-add-tag');
+          if (addBtn) addBtn.addEventListener('click', () => openWizard(q.toUpperCase()));
+          el.loadMoreBar.classList.add('hidden');
+          return;
+        }
+
+        const slice = state.filtered.slice(0, state.visibleLimit);
+        const frag = document.createDocumentFragment();
+
+        slice.forEach(rec => {
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = 'tag-item' + (rec._id === state.selectedId ? ' selected' : '');
+          btn.setAttribute('data-id', rec._id);
+
+          let protoClass = '';
+          if (/^ff$/i.test(rec.protocol)) protoClass = 'proto-ff';
+          else if (/hart/i.test(rec.protocol)) protoClass = 'proto-hart';
+
+          let badgesHtml = '';
+          if (rec._isLocal) badgesHtml += '<span class="mini-badge local-badge">Local</span>';
+          if (rec.protocol) badgesHtml += '<span class="mini-badge ' + protoClass + '">' + escapeHtml(rec.protocol) + '</span>';
+          if (rec.positionerType) badgesHtml += '<span class="mini-badge">' + escapeHtml(rec.positionerType) + '</span>';
+          if (rec.failAction) badgesHtml += '<span class="mini-badge fail-badge">' + escapeHtml(rec.failAction) + '</span>';
+
+          btn.innerHTML =
+            '<div class="tag-item-top">' +
+              '<span class="tag-item-name mono">' + highlightText(rec.tag, state.query) + '</span>' +
+              (rec.hasComments ? '<span class="comment-dot" title="Has Engineering Comments"></span>' : '') +
+            '</div>' +
+            (badgesHtml ? '<div class="tag-badges">' + badgesHtml + '</div>' : '');
+
+          btn.addEventListener('click', () => {
+            state.selectedId = rec._id;
+            el.workspace.classList.add('mobile-detail-open');
+            renderSidebar();
+            renderDetailPane();
+            if (window.innerWidth <= 768) {
+              el.workspace.scrollIntoView({ behavior: 'smooth', block: 'start' });
+            }
+          });
+
+          frag.appendChild(btn);
+        });
+
+        el.tagList.innerHTML = '';
+        el.tagList.appendChild(frag);
+
+        if (state.filtered.length > state.visibleLimit) {
+          el.loadMoreBar.classList.remove('hidden');
+          el.btnLoadMore.textContent = 'Load More (' + (state.filtered.length - state.visibleLimit) + ' remaining)';
+        } else {
+          el.loadMoreBar.classList.add('hidden');
+        }
+      }
+
+      function renderDiagnosticPanel() {
+        const sheetUrl = state.config.url || DEFAULT_SHEET_URL;
+        el.detailRoot.innerHTML =
+          '<div class="diagnostic-card">' +
+            '<div class="diag-title">' +
+              '<svg width="24" height="24" fill="none" stroke="#f59e0b" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"/></svg>' +
+              '<span>Google Sheet Sync Requires Public Link Access</span>' +
+            '</div>' +
+            '<p style="font-size:13.5px;color:var(--text-secondary);">Could not fetch live data from the linked Google Sheet. You can still add tags locally with <strong>+ Add New Tag</strong>, upload a local file, or share the sheet:</p>' +
+            '<ol class="diag-steps">' +
+              '<li>Open the linked Google Sheet using the button below.</li>' +
+              '<li>Click <strong>Share</strong> (top right) &rarr; under <strong>General access</strong>, change from <strong>Restricted</strong> to <strong>Anyone with the link</strong> (Viewer).</li>' +
+              '<li>Return here and click <strong>Retry Sync</strong>.</li>' +
+            '</ol>' +
+            (state.syncError ? '<p class="mono" style="font-size:11.5px;color:var(--rose-text);margin-bottom:16px;">Diagnostic: ' + escapeHtml(state.syncError) + '</p>' : '') +
+            '<div class="diag-actions">' +
+              '<a href="' + escapeHtml(sheetUrl) + '" target="_blank" rel="noopener noreferrer" class="btn btn-primary">Open Google Sheet</a>' +
+              '<button id="diag-retry" type="button" class="btn">Retry Sync</button>' +
+              '<button id="diag-change-link" type="button" class="btn">Change Sheet Link</button>' +
+              '<button id="diag-upload" type="button" class="btn">Upload Local Excel / CSV</button>' +
+            '</div>' +
+          '</div>';
+
+        document.getElementById('diag-retry').addEventListener('click', () => syncFromGoogleSheet(false));
+        document.getElementById('diag-change-link').addEventListener('click', openSheetModal);
+        document.getElementById('diag-upload').addEventListener('click', () => el.fileInput.click());
+      }
+
+      function renderDetailPane() {
+        if (state.sourceMode === 'error' && state.sheetRecords.length === 0 && state.records.length === 0) {
+          renderDiagnosticPanel();
+          return;
+        }
+
+        if (state.activeView === 'grid') {
+          renderFilteredGrid();
+          return;
+        }
+
+        const rec = state.filtered.find(r => r._id === state.selectedId);
+        if (!rec) {
+          const q = state.query.trim();
+          el.detailRoot.innerHTML =
+            '<div class="empty-state">' +
+              '<h2 style="font-size:16px;font-weight:700;color:var(--text-primary);margin-bottom:4px;">No Valve Selected</h2>' +
+              '<p style="font-size:13px;margin-bottom:14px;">Select a valve tag from the left list or adjust your search filters.</p>' +
+              (q ? '<button id="btn-detail-add-tag" type="button" class="btn btn-primary">+ Add \'' + escapeHtml(q.toUpperCase()) + '\' as New Tag</button>' : '') +
+            '</div>';
+          const detailAddBtn = document.getElementById('btn-detail-add-tag');
+          if (detailAddBtn) detailAddBtn.addEventListener('click', () => openWizard(q.toUpperCase()));
+          return;
+        }
+
+        let html = '';
+
+        if (state.generalNote) {
+          html +=
+            '<div class="general-note-banner">' +
+              '<button id="btn-toggle-note" type="button" class="general-note-toggle">' +
+                '<span>&#9432; General Engineering Note</span>' +
+                '<span>' + (state.noteExpanded ? 'Hide &#9650;' : 'Show &#9660;') + '</span>' +
+              '</button>' +
+              (state.noteExpanded ? '<div class="general-note-body">' + escapeHtml(state.generalNote) + '</div>' : '') +
+            '</div>';
+        }
+
+        let quickPills = '';
+        if (rec._isLocal) quickPills += '<span class="spec-pill" style="border-color:var(--amber-border);color:var(--amber-text);">Saved Locally</span>';
+        if (rec.protocol) quickPills += '<span class="spec-pill"><span class="spec-pill-label">Protocol:</span> ' + escapeHtml(rec.protocol) + '</span>';
+        if (rec.actuatorAction) quickPills += '<span class="spec-pill"><span class="spec-pill-label">Action:</span> ' + escapeHtml(rec.actuatorAction) + '</span>';
+        if (rec.failAction) quickPills += '<span class="spec-pill"><span class="spec-pill-label">Fail-Safe:</span> ' + escapeHtml(rec.failAction) + '</span>';
+        if (rec.airInput) quickPills += '<span class="spec-pill"><span class="spec-pill-label">Air Input:</span> ' + escapeHtml(rec.airInput) + '</span>';
+
+        html +=
+          '<div class="hero-card">' +
+            '<div>' +
+              '<div class="hero-eyebrow">' +
+                '<span class="doc-pill">Control Valve Datasheet</span>' +
+              '</div>' +
+              '<h1 class="hero-tag mono">' + highlightText(rec.tag, state.query) + '</h1>' +
+              (quickPills ? '<div class="hero-pills">' + quickPills + '</div>' : '') +
+            '</div>' +
+            '<div class="hero-actions no-print">' +
+              '<button id="btn-copy-datasheet" type="button" class="btn btn-sm">Copy Datasheet</button>' +
+              '<button id="btn-delete-tag" type="button" class="btn btn-sm btn-danger" title="Delete this valve tag">Delete Tag</button>' +
+            '</div>' +
+          '</div>';
+
+        if (state.activeView === 'table') {
+          html += renderAllFieldsTableHtml(rec);
+        } else {
+          html += renderGroupedDatasheetHtml(rec);
+        }
+
+        el.detailRoot.innerHTML = html;
+
+        const noteBtn = document.getElementById('btn-toggle-note');
+        if (noteBtn) {
+          noteBtn.addEventListener('click', () => {
+            state.noteExpanded = !state.noteExpanded;
+            renderDetailPane();
+          });
+        }
+
+        const copyBtn = document.getElementById('btn-copy-datasheet');
+        if (copyBtn) {
+          copyBtn.addEventListener('click', () => copyDatasheet(rec));
+        }
+
+        const delBtn = document.getElementById('btn-delete-tag');
+        if (delBtn) {
+          delBtn.addEventListener('click', () => openDeleteModal(rec));
+        }
+      }
+
+      function renderGroupedDatasheetHtml(rec) {
+        const groups = {
+          Actuator: [],
+          Positioner: [],
+          Accessories: [],
+          'Controller Loop': [],
+          Comment: [],
+          General: []
+        };
+
+        state.columns.forEach((col, idx) => {
+          if (idx === state.colMap.tag) return;
+          const val = rec.values[idx] || '';
+          const g = groups[col.group] ? col.group : 'General';
+          groups[g].push({ label: col.displayLabel, value: val });
+        });
+
+        let html = '<div class="cards-grid">';
+
+        if (groups.Actuator.length) {
+          html += buildFieldCard('Actuator', groups.Actuator, 'accent-cyan', false);
+        }
+
+        if (groups.Positioner.length) {
+          html += buildFieldCard('Positioner', groups.Positioner, 'accent-indigo', false);
+        }
+
+        if (groups.Accessories.length) {
+          const installedCount = groups.Accessories.filter(f => isInstalledValue(f.value)).length;
+          html +=
+            '<div class="eng-card full-width accent-emerald">' +
+              '<div class="eng-card-header">' +
+                '<span class="eng-card-title">Accessories</span>' +
+                '<span class="eng-card-count mono">' + installedCount + ' Installed</span>' +
+              '</div>' +
+              '<div class="acc-grid">' +
+                groups.Accessories.map(f => {
+                  const inst = isInstalledValue(f.value);
+                  const displayVal = inst ? highlightText(f.value, state.query) : 'Not Installed';
+                  return (
+                    '<div class="acc-pill-card ' + (inst ? 'installed' : '') + '">' +
+                      '<span class="acc-pill-label">' + escapeHtml(f.label) + '</span>' +
+                      '<span class="acc-pill-status">' +
+                        (inst ? '<span style="color:var(--emerald-text);">&#10003;</span>' : '<span style="opacity:0.5;">&mdash;</span>') +
+                        '<span>' + displayVal + '</span>' +
+                      '</span>' +
+                    '</div>'
+                  );
+                }).join('') +
+              '</div>' +
+            '</div>';
+        }
+
+        if (groups['Controller Loop'].length) {
+          const loopContent = groups['Controller Loop']
+            .map(f => f.value ? highlightText(f.value, state.query) : '<span class="empty-val">No controller loop data</span>')
+            .join('<br/>');
+          html +=
+            '<div class="eng-card full-width accent-cyan">' +
+              '<div class="eng-card-header">' +
+                '<span class="eng-card-title">Controller Loop</span>' +
+                '<span class="eng-card-count">Loop Spec</span>' +
+              '</div>' +
+              '<div class="tech-block mono">' + loopContent + '</div>' +
+            '</div>';
+        }
+
+        if (groups.Comment.length) {
+          const commentText = groups.Comment.map(f => f.value).filter(Boolean).join('\n');
+          html +=
+            '<div class="eng-card full-width accent-amber">' +
+              '<div class="eng-card-header">' +
+                '<span class="eng-card-title">Engineering Comments</span>' +
+                '<span class="eng-card-count">' + (commentText ? 'Note Present' : 'None') + '</span>' +
+              '</div>' +
+              (commentText
+                ? '<div class="comment-card-body">' + highlightText(commentText, state.query) + '</div>'
+                : '<div class="tech-block"><span class="field-val empty-val">No engineering comments recorded.</span></div>') +
+            '</div>';
+        }
+
+        if (groups.General.length) {
+          html += buildFieldCard('Additional Specifications', groups.General, 'accent-slate', true);
+        }
+
+        html += '</div>';
+        return html;
+      }
+
+      function buildFieldCard(title, fields, accentClass, fullWidth) {
+        return (
+          '<div class="eng-card ' + accentClass + (fullWidth ? ' full-width' : '') + '">' +
+            '<div class="eng-card-header">' +
+              '<span class="eng-card-title">' + escapeHtml(title) + '</span>' +
+              '<span class="eng-card-count mono">' + fields.length + '</span>' +
+            '</div>' +
+            '<div class="fields-grid">' +
+              fields.map(f =>
+                '<div class="field-box">' +
+                  '<span class="field-label">' + escapeHtml(f.label) + '</span>' +
+                  '<span class="field-val ' + (f.value ? '' : 'empty-val') + '">' +
+                    (f.value ? highlightText(f.value, state.query) : '&mdash;') +
+                  '</span>' +
+                '</div>'
+              ).join('') +
+            '</div>' +
+          '</div>'
+        );
+      }
+
+      function renderAllFieldsTableHtml(rec) {
+        const rowsHtml = state.columns.map((col, idx) => {
+          const val = rec.values[idx] || '';
+          return (
+            '<tr>' +
+              '<td style="width:22%;color:var(--text-muted);font-weight:600;">' + escapeHtml(col.group) + '</td>' +
+              '<td style="width:28%;font-weight:600;">' + escapeHtml(col.displayLabel) + '</td>' +
+              '<td>' + (val ? highlightText(val, state.query) : '<span class="field-val empty-val">&mdash;</span>') + '</td>' +
+            '</tr>'
+          );
+        }).join('');
+
+        return (
+          '<div class="table-wrap">' +
+            '<table class="data-table">' +
+              '<thead><tr><th>Section</th><th>Parameter</th><th>Value</th></tr></thead>' +
+              '<tbody>' + rowsHtml + '</tbody>' +
+            '</table>' +
+          '</div>'
+        );
+      }
+
+      function renderFilteredGrid() {
+        if (state.filtered.length === 0) {
+          el.detailRoot.innerHTML = '<div class="empty-state"><p>No valves match the current filters.</p></div>';
+          return;
+        }
+        const previewRows = state.filtered.slice(0, 250);
+        const headerHtml = state.columns.map(c => '<th>' + escapeHtml(c.displayLabel) + '</th>').join('');
+        const bodyHtml = previewRows.map(rec => {
+          const cells = rec.values.map((v, idx) =>
+            '<td class="' + (idx === state.colMap.tag ? 'mono' : '') + '" style="' + (idx === state.colMap.tag ? 'font-weight:700;color:var(--accent);white-space:nowrap;' : '') + '">' +
+              (v ? highlightText(v, state.query) : '') +
+            '</td>'
+          ).join('');
+          return '<tr class="clickable ' + (rec._id === state.selectedId ? 'selected-row' : '') + '" data-id="' + rec._id + '">' + cells + '</tr>';
+        }).join('');
+
+        el.detailRoot.innerHTML =
+          '<div class="table-wrap">' +
+            '<table class="data-table">' +
+              '<thead><tr>' + headerHtml + '</tr></thead>' +
+              '<tbody>' + bodyHtml + '</tbody>' +
+            '</table>' +
+          '</div>';
+
+        el.detailRoot.querySelectorAll('tr[data-id]').forEach(tr => {
+          tr.addEventListener('click', () => {
+            state.selectedId = tr.getAttribute('data-id');
+            setActiveView('datasheet');
+          });
+        });
+      }
+
+      /* =======================================================================
+         11. COPY, EXPORT CSV, EXPORT XLSX & LOCAL FILE UPLOAD
+         ======================================================================= */
+      function copyDatasheet(rec) {
+        const lines = ['VALVE DATASHEET: ' + rec.tag, '========================================'];
+        state.columns.forEach((col, idx) => {
+          const val = rec.values[idx] || '-';
+          lines.push('[' + col.group + '] ' + col.displayLabel + ': ' + val);
+        });
+        copyTextToClipboard(lines.join('\n'), 'Datasheet copied to clipboard');
+      }
+
+      function exportFilteredCsv() {
+        if (!state.filtered.length) {
+          showToast('No filtered records to export', 'warning');
+          return;
+        }
+        const esc = v => '"' + String(v || '').replace(/"/g, '""') + '"';
+        const headers = state.columns.map(c => esc(c.group + ' - ' + c.displayLabel)).join(',');
+        const rows = state.filtered.map(r => r.values.map(esc).join(','));
+        const csv = '\uFEFF' + [headers].concat(rows).join('\r\n');
+        const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = 'valve_tags_filtered_' + new Date().toISOString().slice(0, 10) + '.csv';
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        URL.revokeObjectURL(url);
+        showToast('Exported ' + state.filtered.length + ' valves to CSV', 'success');
+      }
+
+      function exportFilteredXlsx() {
+        if (typeof XLSX === 'undefined') {
+          showToast('SheetJS library unavailable; use Export CSV instead', 'warning');
+          return;
+        }
+        const sourceList = state.records.length ? state.records : state.filtered;
+        if (!sourceList.length) {
+          showToast('No records to export', 'warning');
+          return;
+        }
+        const row1 = ['No.', 'Tag Name', 'Actuator', '', '', '', '', 'Positioner', '', '', '', 'Accessories', '', '', '', '', 'Controller Loop', 'Comment'];
+        const row2 = ['', '', 'Manufacturer', 'Action', 'Movement', 'Valve Action w/o Aux. Energy', 'Hole of Input (Up/Down)', 'FF / HART', 'Type No.', 'Relay Type', 'Mounting', 'Solenoid', 'Lockup Relay', 'Quick Exhaust', 'Limit Switch', 'Others', 'Action', 'Comment'];
+        const aoa = [row1, row2];
+        sourceList.forEach((rec, idx) => {
+          const row = [idx + 1];
+          for (let i = 0; i < 17; i++) row.push(rec.values[i] || '');
+          aoa.push(row);
+        });
+        const ws = XLSX.utils.aoa_to_sheet(aoa);
+        ws['!merges'] = [
+          { s: { r: 0, c: 2 }, e: { r: 0, c: 6 } },
+          { s: { r: 0, c: 7 }, e: { r: 0, c: 10 } },
+          { s: { r: 0, c: 11 }, e: { r: 0, c: 15 } }
+        ];
+        const wb = XLSX.utils.book_new();
+        XLSX.utils.book_append_sheet(wb, ws, 'Sheet1');
+        XLSX.writeFile(wb, 'valve_tags_' + new Date().toISOString().slice(0, 10) + '.xlsx');
+        showToast('Exported ' + sourceList.length + ' valves to Excel (.xlsx)', 'success');
+      }
+
+      function handleLocalFile(file) {
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = function (e) {
+          try {
+            let grid = [];
+            if (/\.csv$/i.test(file.name)) {
+              const text = new TextDecoder('utf-8').decode(e.target.result);
+              grid = parseRFC4180Csv(text);
+            } else {
+              if (typeof XLSX === 'undefined') {
+                throw new Error('SheetJS library not loaded. Please check internet connection or upload CSV.');
+              }
+              const wb = XLSX.read(new Uint8Array(e.target.result), { type: 'array' });
+              const firstSheet = wb.Sheets[wb.SheetNames[0]];
+              grid = XLSX.utils.sheet_to_json(firstSheet, { header: 1, defval: '' });
+            }
+            parseGridIntoState(grid);
+            state.sourceMode = 'local';
+            setStatus('live', 'Local File \u2022 ' + state.records.length + ' Valves');
+            showToast('Loaded ' + state.records.length + ' valves from ' + file.name, 'success');
+          } catch (err) {
+            showToast('Failed to parse file: ' + err.message, 'error');
+          }
+        };
+        reader.readAsArrayBuffer(file);
+      }
+
+      /* =======================================================================
+         12. 4-STEP "+ ADD NEW TAG" WIZARD, DELETE TAG & WEBHOOK
+         ======================================================================= */
+      function updateWriteBadge() {
+        if (state.webAppUrl) {
+          el.writeStatusBadge.className = 'write-badge connected';
+          el.writeStatusBadge.textContent = 'Webhook Set';
+        } else {
+          el.writeStatusBadge.className = 'write-badge readonly';
+          el.writeStatusBadge.textContent = 'Local Only';
+        }
+      }
+
+      function openWriteSetupModal() {
+        el.inputWebAppUrl.value = state.webAppUrl || DEFAULT_WEBAPP_URL;
+        el.appsScriptPreview.textContent = APPS_SCRIPT_CODE;
+        const isCustomOverride = Boolean(localStorage.getItem(STORAGE_WEBAPP_KEY));
+        document.getElementById('btn-disconnect-webapp').classList.toggle('hidden', !isCustomOverride);
+        el.writeSetupModal.classList.remove('hidden');
+      }
+
+      function closeWriteSetupModal() {
+        el.writeSetupModal.classList.add('hidden');
+      }
+
+      function saveWebAppUrl() {
+        const url = el.inputWebAppUrl.value.trim();
+        if (!url) {
+          disconnectWebApp();
+          return;
+        }
+        if (!/^https:\/\/script\.google\.com\/macros\/s\/.+\/exec/i.test(url)) {
+          showToast('Enter a valid Google Apps Script Web App URL ending with /exec', 'warning');
+          return;
+        }
+        state.webAppUrl = url;
+        try { localStorage.setItem(STORAGE_WEBAPP_KEY, url); } catch (e) {}
+        updateWriteBadge();
+        document.getElementById('btn-disconnect-webapp').classList.remove('hidden');
+        updateWizardStepUI();
+        showToast('Webhook URL saved. Add & delete actions will include webhook sync.', 'success');
+      }
+
+      function disconnectWebApp() {
+        state.webAppUrl = DEFAULT_WEBAPP_URL;
+        try { localStorage.removeItem(STORAGE_WEBAPP_KEY); } catch (e) {}
+        el.inputWebAppUrl.value = DEFAULT_WEBAPP_URL;
+        updateWriteBadge();
+        document.getElementById('btn-disconnect-webapp').classList.add('hidden');
+        updateWizardStepUI();
+        showToast('Reverted webhook URL to default', 'info');
+      }
+
+      function getWizardPayload() {
+        const holeBtn = document.querySelector('#wiz-hole-seg .seg-btn.active');
+        const protoBtn = document.querySelector('#wiz-proto-seg .seg-btn.active');
+        return {
+          _localId: 'local_' + Date.now() + '_' + Math.random().toString(36).slice(2, 7),
+          _createdAt: Date.now(),
+          _syncedToSheet: false,
+          sheetTab: state.config.sheetTab || '',
+          tagName: document.getElementById('wiz-tag').value.trim().toUpperCase(),
+          manufacturer: document.getElementById('wiz-mfr').value.trim(),
+          action: document.getElementById('wiz-action').value.trim(),
+          movement: document.getElementById('wiz-movement').value.trim(),
+          failAction: document.getElementById('wiz-fail').value.trim(),
+          holeInput: holeBtn ? holeBtn.getAttribute('data-val') : 'D',
+          protocol: protoBtn ? protoBtn.getAttribute('data-val') : 'FF',
+          posType: document.getElementById('wiz-pos-type').value.trim(),
+          relayType: document.getElementById('wiz-relay').value.trim(),
+          mounting: document.getElementById('wiz-mounting').value.trim(),
+          solenoid: document.getElementById('wiz-solenoid').value.trim() || '0',
+          lockupRelay: document.getElementById('wiz-lockup').value.trim() || '0',
+          quickExhaust: document.getElementById('wiz-exhaust').value.trim() || '0',
+          limitSwitch: document.getElementById('wiz-limit').value.trim() || '0',
+          others: document.getElementById('wiz-others').value.trim() || '0',
+          controllerLoop: document.getElementById('wiz-loop').value.trim(),
+          comment: document.getElementById('wiz-comment').value.trim()
+        };
+      }
+
+      function checkDuplicateTag() {
+        const val = document.getElementById('wiz-tag').value.trim().toUpperCase();
+        const exists = val && state.records.some(r => r.tag.toUpperCase() === val);
+        document.getElementById('wiz-dup-warn').classList.toggle('hidden', !exists);
+      }
+
+      function renderWizardReview() {
+        const p = getWizardPayload();
+        const items = [
+          ['Tag Name', p.tagName || '—'],
+          ['Manufacturer', p.manufacturer || '—'],
+          ['Actuator Action', p.action || '—'],
+          ['Movement', p.movement || '—'],
+          ['Fail-Safe Action', p.failAction || '—'],
+          ['Hole of Input', p.holeInput || '—'],
+          ['Protocol', p.protocol || '—'],
+          ['Positioner Type', p.posType || '—'],
+          ['Relay Type', p.relayType || '—'],
+          ['Mounting', p.mounting || '—'],
+          ['Solenoid', p.solenoid],
+          ['Lockup Relay', p.lockupRelay],
+          ['Quick Exhaust', p.quickExhaust],
+          ['Limit Switch', p.limitSwitch],
+          ['Others', p.others],
+          ['Controller Loop', p.controllerLoop || '—'],
+          ['Comment', p.comment || '—']
+        ];
+        document.getElementById('wiz-review-grid').innerHTML = items.map(([k, v]) =>
+          '<div class="review-item"><span style="color:var(--text-muted);">' + escapeHtml(k) + '</span><strong class="mono">' + escapeHtml(v) + '</strong></div>'
+        ).join('');
+      }
+
+      function updateWizardStepUI() {
+        const s = state.wizardStep;
+        document.querySelectorAll('#wizard-steps-bar .wizard-step-ind').forEach(ind => {
+          const n = Number(ind.getAttribute('data-step'));
+          ind.classList.toggle('active', n === s);
+          ind.classList.toggle('done', n < s);
+        });
+        for (let i = 1; i <= 4; i++) {
+          document.getElementById('wiz-step-' + i).classList.toggle('hidden', i !== s);
+        }
+        document.getElementById('btn-wiz-back').classList.toggle('hidden', s === 1);
+        document.getElementById('btn-wiz-next').classList.toggle('hidden', s === 4);
+        document.getElementById('btn-wiz-save-local-only').classList.toggle('hidden', s !== 4);
+        document.getElementById('btn-wiz-save-xlsx').classList.toggle('hidden', s !== 4);
+        document.getElementById('btn-wiz-save-sheet').classList.toggle('hidden', s !== 4 || !state.webAppUrl);
+        document.getElementById('wiz-write-notice').classList.toggle('hidden', s !== 4 || Boolean(state.webAppUrl));
+        if (s === 4) renderWizardReview();
+      }
+
+      function openWizard(prefillTag = '') {
+        state.wizardStep = 1;
+        document.getElementById('wiz-tag').value = prefillTag ? prefillTag.toUpperCase() : '';
+        ['wiz-mfr', 'wiz-action', 'wiz-movement', 'wiz-fail', 'wiz-pos-type', 'wiz-relay', 'wiz-mounting', 'wiz-loop', 'wiz-comment'].forEach(id => {
+          document.getElementById(id).value = '';
+        });
+        ['wiz-solenoid', 'wiz-lockup', 'wiz-exhaust', 'wiz-limit', 'wiz-others'].forEach(id => {
+          document.getElementById(id).value = '0';
+        });
+        checkDuplicateTag();
+        updateWizardStepUI();
+        el.wizardModal.classList.remove('hidden');
+        setTimeout(() => document.getElementById('wiz-tag').focus(), 50);
+      }
+
+      function closeWizard() {
+        el.wizardModal.classList.add('hidden');
+      }
+
+      function saveTagLocally(p) {
+        const upper = p.tagName.toUpperCase();
+        state.deletedTagNames = state.deletedTagNames.filter(t => t.toUpperCase() !== upper);
+        saveDeletedTagNames();
+
+        state.localAddedTags = state.localAddedTags.filter(item => (item.tagName || '').toUpperCase() !== upper);
+        state.localAddedTags.unshift(p);
+        saveLocalAddedTags();
+
+        mergeLocalTagsIntoRecords();
+        state.query = '';
+        el.searchInput.value = '';
+        const addedRec = state.records.find(r => r.tag.toUpperCase() === upper);
+        if (addedRec) state.selectedId = addedRec._id;
+        setActiveView('datasheet');
+        populateDynamicFilters();
+        applyFiltersAndSearch();
+      }
+
+      async function sendPayloadToWebhook(payloadObj) {
+        if (!state.webAppUrl) return { attempted: false, ok: false };
+        const bodyStr = JSON.stringify(payloadObj);
+        try {
+          const res = await fetch(state.webAppUrl, {
+            method: 'POST',
+            headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+            body: bodyStr
+          });
+          if (!res.ok) throw new Error('HTTP ' + res.status);
+          const txt = await res.text();
+          try {
+            const json = JSON.parse(txt);
+            if (json && json.status === 'error') {
+              return { attempted: true, ok: false, error: json.message || 'Webhook returned error' };
+            }
+          } catch (e) {}
+          return { attempted: true, ok: true };
+        } catch (err) {
+          try {
+            await fetch(state.webAppUrl, {
+              method: 'POST',
+              mode: 'no-cors',
+              headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+              body: bodyStr
+            });
+            return { attempted: true, ok: true, opaque: true };
+          } catch (err2) {
+            return { attempted: true, ok: false, error: err2.message || 'Webhook unreachable' };
+          }
+        }
+      }
+
+      async function submitWizard(mode) {
+        const p = getWizardPayload();
+        if (!p.tagName) {
+          showToast('Tag Name is required', 'error');
+          state.wizardStep = 1;
+          updateWizardStepUI();
+          document.getElementById('wiz-tag').focus();
+          return;
+        }
+
+        saveTagLocally(p);
+        closeWizard();
+
+        if (mode === 'local') {
+          showToast('Saved "' + p.tagName + '" locally in browser', 'success');
+          return;
+        }
+
+        if (mode === 'xlsx') {
+          showToast('Saved "' + p.tagName + '" locally & exporting .xlsx', 'success');
+          exportFilteredXlsx();
+          return;
+        }
+
+        if (mode === 'webhook') {
+          showToast('Saved "' + p.tagName + '" locally. Sending to webhook...', 'info');
+          const result = await sendPayloadToWebhook(Object.assign({ actionType: 'add' }, p));
+          if (result.ok) {
+            const idx = state.localAddedTags.findIndex(item => item._localId === p._localId);
+            if (idx >= 0) {
+              state.localAddedTags[idx]._syncedToSheet = true;
+              saveLocalAddedTags();
+            }
+            showToast('"' + p.tagName + '" saved locally & sent to Google Sheet webhook', 'success');
+            setTimeout(() => syncFromGoogleSheet(true), 2500);
+          } else {
+            showToast('"' + p.tagName + '" saved locally; webhook failed (' + (result.error || 'check URL/permissions') + ')', 'warning');
+          }
+        }
+      }
+
+      /* Delete Tag Flow */
+      function openDeleteModal(rec) {
+        if (!rec) return;
+        state.pendingDeleteRecord = rec;
+        el.deleteModalTag.textContent = rec.tag;
+        el.deleteModalWebhookNote.textContent = state.webAppUrl
+          ? 'Webhook is configured: an action:"delete" request will also be sent to your Google Apps Script Web App.'
+          : 'No webhook configured: this will remove the tag locally and give you an Undo option.';
+        el.deleteModal.classList.remove('hidden');
+      }
+
+      function closeDeleteModal() {
+        state.pendingDeleteRecord = null;
+        el.deleteModal.classList.add('hidden');
+      }
+
+      function undoLastDelete() {
+        const snap = state.lastDeletedUndo;
+        if (!snap) return;
+        state.lastDeletedUndo = null;
+        const upper = snap.tagUpper;
+
+        state.deletedTagNames = state.deletedTagNames.filter(t => t.toUpperCase() !== upper);
+        saveDeletedTagNames();
+
+        if (snap.wasLocalPayload) {
+          state.localAddedTags = state.localAddedTags.filter(item => (item.tagName || '').toUpperCase() !== upper);
+          state.localAddedTags.unshift(snap.wasLocalPayload);
+          saveLocalAddedTags();
+        }
+
+        mergeLocalTagsIntoRecords();
+        populateDynamicFilters();
+        applyFiltersAndSearch();
+        const restored = state.records.find(r => r.tag.toUpperCase() === upper);
+        if (restored) {
+          state.selectedId = restored._id;
+          renderSidebar();
+          renderDetailPane();
+        }
+        showToast('Restored tag "' + snap.tag + '" locally', 'success');
+      }
+
+      async function confirmDeleteTag() {
+        const rec = state.pendingDeleteRecord;
+        if (!rec) return;
+        const tagDisplay = rec.tag;
+        const tagUpper = tagDisplay.trim().toUpperCase();
+        const wasLocalPayload = rec._isLocal && rec._sourcePayload ? Object.assign({}, rec._sourcePayload) : null;
+
+        state.lastDeletedUndo = {
+          tag: tagDisplay,
+          tagUpper: tagUpper,
+          wasLocalPayload: wasLocalPayload
+        };
+
+        state.localAddedTags = state.localAddedTags.filter(item => (item.tagName || '').toUpperCase() !== tagUpper);
+        saveLocalAddedTags();
+
+        if (!state.deletedTagNames.includes(tagUpper)) {
+          state.deletedTagNames.push(tagUpper);
+          saveDeletedTagNames();
+        }
+
+        closeDeleteModal();
+        mergeLocalTagsIntoRecords();
+        populateDynamicFilters();
+        applyFiltersAndSearch();
+
+        showToast('Deleted "' + tagDisplay + '" locally', 'warning', {
+          label: 'Undo',
+          onClick: undoLastDelete
+        });
+
+        if (state.webAppUrl) {
+          const res = await sendPayloadToWebhook({
+            action: 'delete',
+            tagName: tagDisplay,
+            sheetTab: state.config.sheetTab || ''
+          });
+          if (res.ok) {
+            showToast('Sent delete request for "' + tagDisplay + '" to Google Sheet webhook', 'success');
+          } else {
+            showToast('Deleted locally; webhook delete failed (' + (res.error || 'check URL/permissions') + ')', 'warning');
+          }
+        }
+      }
+
+      /* =======================================================================
+         13. MODAL, AUTO-REFRESH & EVENT BINDINGS
+         ======================================================================= */
+      function setActiveView(view) {
+        state.activeView = view;
+        document.querySelectorAll('.view-tab').forEach(btn => {
+          btn.classList.toggle('active', btn.getAttribute('data-view') === view);
+        });
+        renderDetailPane();
+      }
+
+      function openSheetModal() {
+        el.inputSheetUrl.value = state.config.url || DEFAULT_SHEET_URL;
+        el.inputSheetTab.value = state.config.sheetTab || '';
+        el.selectRefreshInterval.value = String(state.config.refreshMs !== undefined ? state.config.refreshMs : DEFAULT_REFRESH_MS);
+        el.sheetModal.classList.remove('hidden');
+      }
+
+      function closeSheetModal() {
+        el.sheetModal.classList.add('hidden');
+      }
+
+      function setupAutoRefresh() {
+        if (state.refreshTimer) {
+          clearInterval(state.refreshTimer);
+          state.refreshTimer = null;
+        }
+        if (state.config.refreshMs > 0) {
+          state.refreshTimer = setInterval(() => {
+            if (!document.hidden) {
+              syncFromGoogleSheet(true);
+            }
+          }, state.config.refreshMs);
+        }
+      }
+
+      function bindEvents() {
+        // Sync immediately when tab returns to foreground if auto-sync is enabled
+        document.addEventListener('visibilitychange', () => {
+          if (!document.hidden && state.config.refreshMs > 0) {
+            const elapsed = Date.now() - (state.lastSyncTime || 0);
+            if (elapsed >= state.config.refreshMs) {
+              syncFromGoogleSheet(true);
+            }
+          }
+        });
+
+        // Theme toggle
+        el.btnThemeToggle.addEventListener('click', () => {
+          const cur = document.documentElement.getAttribute('data-theme');
+          applyTheme(cur === 'dark' ? 'light' : 'dark');
+        });
+
+        // Sync & Sheet Link Modal
+        el.btnSyncNow.addEventListener('click', () => syncFromGoogleSheet(false));
+        el.btnSheetLink.addEventListener('click', openSheetModal);
+        document.getElementById('btn-close-modal').addEventListener('click', closeSheetModal);
+        document.getElementById('btn-cancel-modal').addEventListener('click', closeSheetModal);
+
+        document.getElementById('btn-reset-default-sheet').addEventListener('click', () => {
+          el.inputSheetUrl.value = DEFAULT_SHEET_URL;
+          el.inputSheetTab.value = '';
+          el.selectRefreshInterval.value = String(DEFAULT_REFRESH_MS);
+        });
+
+        document.getElementById('btn-save-sync').addEventListener('click', () => {
+          const rawUrl = el.inputSheetUrl.value.trim();
+          const id = extractSheetId(rawUrl);
+          if (!id) {
+            showToast('Please enter a valid Google Sheets URL or Spreadsheet ID', 'error');
+            return;
+          }
+          state.config.url = rawUrl;
+          state.config.sheetId = id;
+          state.config.sheetTab = el.inputSheetTab.value.trim();
+          state.config.refreshMs = Number(el.selectRefreshInterval.value);
+          saveConfig();
+          setupAutoRefresh();
+          closeSheetModal();
+          syncFromGoogleSheet(false);
+        });
+
+        // Delete Modal Events
+        document.getElementById('btn-close-delete-modal').addEventListener('click', closeDeleteModal);
+        document.getElementById('btn-cancel-delete').addEventListener('click', closeDeleteModal);
+        document.getElementById('btn-confirm-delete').addEventListener('click', confirmDeleteTag);
+
+        // Local Upload & Drag-and-Drop
+        el.btnUploadFile.addEventListener('click', () => el.fileInput.click());
+        el.fileInput.addEventListener('change', e => {
+          if (e.target.files && e.target.files[0]) {
+            handleLocalFile(e.target.files[0]);
+            e.target.value = '';
+          }
+        });
+
+        let dragCounter = 0;
+        window.addEventListener('dragenter', e => {
+          e.preventDefault();
+          dragCounter++;
+          el.dropOverlay.classList.remove('hidden');
+        });
+        window.addEventListener('dragleave', e => {
+          e.preventDefault();
+          dragCounter--;
+          if (dragCounter <= 0) {
+            dragCounter = 0;
+            el.dropOverlay.classList.add('hidden');
+          }
+        });
+        window.addEventListener('dragover', e => e.preventDefault());
+        window.addEventListener('drop', e => {
+          e.preventDefault();
+          dragCounter = 0;
+          el.dropOverlay.classList.add('hidden');
+          if (e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0]) {
+            handleLocalFile(e.dataTransfer.files[0]);
+          }
+        });
+
+        // Search & Quick Filters
+        el.searchInput.addEventListener('input', e => {
+          state.query = e.target.value;
+          applyFiltersAndSearch();
+        });
+
+        el.btnClearSearch.addEventListener('click', () => {
+          state.query = '';
+          el.searchInput.value = '';
+          applyFiltersAndSearch();
+          el.searchInput.focus();
+        });
+
+        el.filterProtocol.addEventListener('change', e => {
+          state.filters.protocol = e.target.value;
+          applyFiltersAndSearch();
+        });
+        el.filterPositioner.addEventListener('change', e => {
+          state.filters.positioner = e.target.value;
+          applyFiltersAndSearch();
+        });
+        el.filterAction.addEventListener('change', e => {
+          state.filters.action = e.target.value;
+          applyFiltersAndSearch();
+        });
+
+        el.boolChips.querySelectorAll('.filter-chip').forEach(btn => {
+          btn.addEventListener('click', () => {
+            const key = btn.getAttribute('data-chip');
+            state.filters[key] = !state.filters[key];
+            const activeClass = key === 'comments' ? 'active-amber' : 'active-emerald';
+            btn.classList.toggle(activeClass, state.filters[key]);
+            applyFiltersAndSearch();
+          });
+        });
+
+        el.btnResetFilters.addEventListener('click', () => {
+          state.query = '';
+          el.searchInput.value = '';
+          state.filters = {
+            protocol: '', positioner: '', action: '',
+            solenoid: false, lockup: false, quickExhaust: false, limitSwitch: false, others: false, comments: false
+          };
+          el.filterProtocol.value = '';
+          el.filterPositioner.value = '';
+          el.filterAction.value = '';
+          el.boolChips.querySelectorAll('.filter-chip').forEach(b => {
+            b.classList.remove('active-amber', 'active-emerald');
+          });
+          applyFiltersAndSearch();
+        });
+
+        // View Tabs, Pagination, Mobile Back, Export, Print
+        document.querySelectorAll('.view-tab').forEach(btn => {
+          btn.addEventListener('click', () => setActiveView(btn.getAttribute('data-view')));
+        });
+
+        el.btnLoadMore.addEventListener('click', () => {
+          state.visibleLimit += PAGE_SIZE;
+          renderSidebar();
+        });
+
+        el.btnMobileBack.addEventListener('click', () => {
+          el.workspace.classList.remove('mobile-detail-open');
+          el.workspace.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        });
+
+        el.btnExportCsv.addEventListener('click', exportFilteredCsv);
+        el.btnExportXlsx.addEventListener('click', exportFilteredXlsx);
+        el.btnPrint.addEventListener('click', () => window.print());
+
+        // Add New Tag Wizard & Optional Webhook Setup Events
+        el.btnAddTag.addEventListener('click', () => openWizard(''));
+        document.getElementById('btn-close-wizard').addEventListener('click', closeWizard);
+        document.getElementById('wiz-tag').addEventListener('input', e => {
+          e.target.value = e.target.value.toUpperCase();
+          checkDuplicateTag();
+        });
+
+        document.querySelectorAll('.quick-chips .q-chip').forEach(chip => {
+          chip.addEventListener('click', () => {
+            const targetId = chip.parentElement.getAttribute('data-target');
+            const input = document.getElementById(targetId);
+            if (input) input.value = chip.textContent;
+          });
+        });
+
+        document.querySelectorAll('.seg-group .seg-btn').forEach(btn => {
+          btn.addEventListener('click', () => {
+            btn.parentElement.querySelectorAll('.seg-btn').forEach(b => b.classList.remove('active'));
+            btn.classList.add('active');
+          });
+        });
+
+        document.querySelectorAll('.stepper-btn').forEach(btn => {
+          btn.addEventListener('click', () => {
+            const input = document.getElementById(btn.getAttribute('data-step-target'));
+            const delta = Number(btn.getAttribute('data-delta'));
+            const cur = parseInt(input.value, 10) || 0;
+            input.value = String(Math.max(0, cur + delta));
+          });
+        });
+
+        document.getElementById('btn-wiz-back').addEventListener('click', () => {
+          if (state.wizardStep > 1) { state.wizardStep--; updateWizardStepUI(); }
+        });
+        document.getElementById('btn-wiz-next').addEventListener('click', () => {
+          if (state.wizardStep === 1 && !document.getElementById('wiz-tag').value.trim()) {
+            showToast('Please enter a Tag Name first', 'warning');
+            document.getElementById('wiz-tag').focus();
+            return;
+          }
+          if (state.wizardStep < 4) { state.wizardStep++; updateWizardStepUI(); }
+        });
+        document.getElementById('btn-wiz-save-local-only').addEventListener('click', () => submitWizard('local'));
+        document.getElementById('btn-wiz-save-xlsx').addEventListener('click', () => submitWizard('xlsx'));
+        document.getElementById('btn-wiz-save-sheet').addEventListener('click', () => submitWizard('webhook'));
+        document.getElementById('btn-wiz-open-setup').addEventListener('click', openWriteSetupModal);
+
+        el.btnWriteSetup.addEventListener('click', openWriteSetupModal);
+        document.getElementById('btn-close-write-setup').addEventListener('click', closeWriteSetupModal);
+        document.getElementById('btn-done-write-setup').addEventListener('click', closeWriteSetupModal);
+        document.getElementById('btn-save-test-webapp').addEventListener('click', saveWebAppUrl);
+        document.getElementById('btn-disconnect-webapp').addEventListener('click', disconnectWebApp);
+        document.getElementById('btn-copy-apps-script').addEventListener('click', () => {
+          copyTextToClipboard(APPS_SCRIPT_CODE, 'Apps Script code copied');
+        });
+
+        // Keyboard Shortcuts (/, Esc, ArrowUp, ArrowDown)
+        window.addEventListener('keydown', e => {
+          const anyModalOpen =
+            !el.sheetModal.classList.contains('hidden') ||
+            !el.wizardModal.classList.contains('hidden') ||
+            !el.writeSetupModal.classList.contains('hidden') ||
+            !el.deleteModal.classList.contains('hidden');
+
+          if (e.key === '/' && !anyModalOpen && document.activeElement !== el.searchInput) {
+            if (document.activeElement.tagName !== 'INPUT' && document.activeElement.tagName !== 'SELECT' && document.activeElement.tagName !== 'TEXTAREA') {
+              e.preventDefault();
+              el.searchInput.focus();
+            }
+          } else if (e.key === 'Escape') {
+            if (!el.sheetModal.classList.contains('hidden')) closeSheetModal();
+            else if (!el.deleteModal.classList.contains('hidden')) closeDeleteModal();
+            else if (!el.wizardModal.classList.contains('hidden')) closeWizard();
+            else if (!el.writeSetupModal.classList.contains('hidden')) closeWriteSetupModal();
+            else if (state.query) {
+              state.query = '';
+              el.searchInput.value = '';
+              applyFiltersAndSearch();
+            }
+          } else if (!anyModalOpen && (e.key === 'ArrowDown' || e.key === 'ArrowUp') && state.filtered.length > 0) {
+            if (document.activeElement.tagName === 'SELECT' || document.activeElement.tagName === 'INPUT' || document.activeElement.tagName === 'TEXTAREA') return;
+            e.preventDefault();
+            const idx = state.filtered.findIndex(r => r._id === state.selectedId);
+            const nextIdx = e.key === 'ArrowDown'
+              ? Math.min(state.filtered.length - 1, idx + 1)
+              : Math.max(0, idx - 1);
+            if (nextIdx !== idx && state.filtered[nextIdx]) {
+              state.selectedId = state.filtered[nextIdx]._id;
+              renderSidebar();
+              renderDetailPane();
+              const activeEl = el.tagList.querySelector('.tag-item.selected');
+              if (activeEl) activeEl.scrollIntoView({ block: 'nearest' });
+            }
+          }
+        });
+      }
+
+      /* =======================================================================
+         14. INITIALIZATION
+         ======================================================================= */
+      function generateAppleTouchIcon() {
+        try {
+          const canvas = document.createElement('canvas');
+          canvas.width = 180;
+          canvas.height = 180;
+          const ctx = canvas.getContext('2d');
+          if (!ctx) return;
+
+          // Background rounded square
+          const grad = ctx.createLinearGradient(0, 0, 180, 180);
+          grad.addColorStop(0, '#0f172a');
+          grad.addColorStop(1, '#080e1a');
+          ctx.fillStyle = grad;
+          ctx.fillRect(0, 0, 180, 180);
+
+          // Actuator dome
+          ctx.fillStyle = '#38bdf8';
+          ctx.beginPath();
+          ctx.arc(90, 56, 34, Math.PI, 0, false);
+          ctx.fill();
+
+          // Diaphragm flange
+          ctx.fillStyle = '#e0f2fe';
+          ctx.fillRect(50, 54, 80, 8);
+
+          // Stem
+          ctx.strokeStyle = '#f8fafc';
+          ctx.lineWidth = 5;
+          ctx.beginPath();
+          ctx.moveTo(90, 62);
+          ctx.lineTo(90, 118);
+          ctx.stroke();
+
+          // Valve bow-tie
+          ctx.fillStyle = '#38bdf8';
+          ctx.beginPath();
+          ctx.moveTo(46, 102);
+          ctx.lineTo(90, 118);
+          ctx.lineTo(46, 134);
+          ctx.closePath();
+          ctx.fill();
+
+          ctx.beginPath();
+          ctx.moveTo(134, 102);
+          ctx.lineTo(90, 118);
+          ctx.lineTo(134, 134);
+          ctx.closePath();
+          ctx.fill();
+
+          // Center hub
+          ctx.fillStyle = '#0f172a';
+          ctx.strokeStyle = '#7dd3fc';
+          ctx.lineWidth = 3;
+          ctx.beginPath();
+          ctx.arc(90, 118, 9, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.stroke();
+
+          // Bottom label
+          ctx.fillStyle = '#7dd3fc';
+          ctx.font = 'bold 14px monospace';
+          ctx.textAlign = 'center';
+          ctx.fillText('VALVE TAG', 90, 160);
+
+          const link = document.getElementById('apple-touch-icon');
+          if (link) link.href = canvas.toDataURL('image/png');
+        } catch (e) {}
+      }
+
+      function init() {
+        generateAppleTouchIcon();
+        initTheme();
+        loadConfig();
+        ensureDefaultSchemaWhenEmpty();
+        mergeLocalTagsIntoRecords();
+        updateWriteBadge();
+        bindEvents();
+        setupAutoRefresh();
+        if (state.records.length > 0) {
+          populateDynamicFilters();
+          applyFiltersAndSearch();
+        }
+        syncFromGoogleSheet(true);
+      }
+
+      window.addEventListener('DOMContentLoaded', init);
+
+      if ('serviceWorker' in navigator) {
+        window.addEventListener('load', () => {
+          navigator.serviceWorker.register('./sw.js').catch(() => {});
+        });
+      }
+    })();
+  </script>
+</body>
+</html>
